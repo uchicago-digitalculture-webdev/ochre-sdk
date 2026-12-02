@@ -357,6 +357,14 @@ export const itemOcrDataParametersSchema = v.object({
   ),
   matchMode: v.optional(v.picklist(["includes", "exact"]), "includes"),
   isCaseSensitive: defaultFalseSchema,
+  contextWordCount: v.optional(
+    v.pipe(
+      v.number(),
+      v.integer("Context word count must be an integer"),
+      v.minValue(0, "Context word count must not be negative"),
+    ),
+    0,
+  ),
 });
 
 /**

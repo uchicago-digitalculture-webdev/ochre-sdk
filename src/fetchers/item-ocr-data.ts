@@ -1,10 +1,10 @@
 /* eslint-disable unicorn/no-incorrect-template-string-interpolation */
 import * as v from "valibot";
 import type { OchreRequestOptions } from "#/fetchers/request.js";
-import type { OcrString } from "#/types/index.js";
+import type { OcrMatch, OcrString } from "#/types/index.js";
 import { getErrorOutput } from "#/errors.js";
 import { requestOchre } from "#/fetchers/request.js";
-import { buildOcrWordPath } from "#/ocr.js";
+import { buildOcrLayerPath, buildOcrWordPath } from "#/ocr.js";
 import { itemOcrDataParametersSchema } from "#/schemas.js";
 import { OCHRE_RESPONSE_PADDING, stringLiteral } from "#/xquery.js";
 
@@ -12,10 +12,9 @@ const OCR_STRING_VERTEX_REGEX =
   /\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)/g;
 
 /**
-Schema for a single matched OCR string in the OCHRE API response
+Schema for a single OCR string of a match in the OCHRE API response
 */
 const ocrStringSchema = v.object({
-  resourceUuid: v.optional(v.string(), ""),
   content: v.optional(v.string(), ""),
   x: v.optional(v.string(), ""),
   y: v.optional(v.string(), ""),
@@ -25,15 +24,29 @@ const ocrStringSchema = v.object({
 });
 
 /**
+Schema for a single OCR match in the OCHRE API response
+*/
+const ocrMatchSchema = v.object({
+  resourceUuid: v.optional(v.string(), ""),
+  pageNumber: v.optional(v.string(), ""),
+  text: v.optional(v.string(), ""),
+  before: v.optional(v.string(), ""),
+  after: v.optional(v.string(), ""),
+  isTruncatedBefore: v.optional(v.string(), "false"),
+  isTruncatedAfter: v.optional(v.string(), "false"),
+  ocrString: v.optional(v.union([v.array(ocrStringSchema), ocrStringSchema])),
+});
+
+/**
 Schema for the item OCR data OCHRE API response
 */
 const responseSchema = v.object({
   result: v.object({
     ochre: v.object({
-      ocrStrings: v.object({
+      ocrMatches: v.object({
         found: v.optional(v.string(), "false"),
-        ocrString: v.optional(
-          v.union([v.array(ocrStringSchema), ocrStringSchema]),
+        ocrMatch: v.optional(
+          v.union([v.array(ocrMatchSchema), ocrMatchSchema]),
         ),
       }),
     }),
@@ -56,7 +69,7 @@ function getSearchTerms(parameters: {
   return terms;
 }
 
-function parseOcrStringNumber(value: string): number | null {
+function parseOcrNumber(value: string): number | null {
   const trimmedValue = value.trim();
 
   if (trimmedValue === "") {
@@ -85,26 +98,42 @@ function parseOcrStringVertices(
   return vertices;
 }
 
+function toArray<T>(value: T | Array<T> | undefined): Array<T> {
+  if (value == null) {
+    return [];
+  }
+
+  return Array.isArray(value) ? value : [value];
+}
+
 /**
-Build an XQuery string to fetch matching OCR strings from the OCHRE API
+Build an XQuery string to fetch the OCR matches of an item from the OCHRE API
 
 The `<ocr>` layer is marked supplemental, so it is deliberately read without
 the supplemental stripping the other fetchers apply. Word nodes are projected
 at any depth, because OCHRE does not guarantee the shape of the surrounding
 hierarchy.
 
-Both the container and the word nodes are matched on a case-folded
-`local-name()` rather than a name test, because OCHRE varies the casing of
-these elements and may serve them in a namespace. A plain `//ocr//string`
-name test silently matches nothing in either of those cases.
+Each layer is one page. A layer is skipped unless every term occurs somewhere
+in its joined word text, which is a superset of every phrase match, so pages
+without a match never pay for word-by-word matching. On the remaining pages
+the words are read into a sequence once, a phrase is matched only from the
+words matching its first term, and the context is sliced out of the sequence
+by position rather than walked along the `preceding` and `following` axes.
 
-The matches are wrapped in an `<ocrStrings>` element carrying a `found`
+A hyphenated word is split over two word nodes that both carry the whole
+form in `SUBS_CONTENT`. The two nodes are read as one word, so a phrase
+spanning a hyphenated word still lines up term by term, and the hyphenation
+check only runs on pages that carry a `SUBS_TYPE` at all.
+
+The matches are wrapped in an `<ocrMatches>` element carrying a `found`
 flag, which tells "no such item" apart from "no matches".
 @param parameters - The parameters for the fetch
 @param parameters.uuid - The UUID of the OCHRE item to read the OCR layer of
-@param parameters.terms - The whitespace-separated search terms to match against, already lowercased for case-insensitive matching
-@param parameters.matchMode - Whether a term has to be contained in a string's content or equal it
+@param parameters.terms - The search terms to match, in phrase order, already lowercased for case-insensitive matching
+@param parameters.matchMode - Whether a term has to be contained in its word or equal it
 @param parameters.isCaseSensitive - Whether matching is case sensitive
+@param parameters.contextWordCount - The number of words of context to return on either side of a match, or 0 for none
 @returns An XQuery string
 */
 function buildXQuery(parameters: {
@@ -112,60 +141,117 @@ function buildXQuery(parameters: {
   terms: Array<string>;
   matchMode: "includes" | "exact";
   isCaseSensitive: boolean;
+  contextWordCount: number;
 }): string {
-  const { uuid, terms, matchMode, isCaseSensitive } = parameters;
+  const { uuid, terms, matchMode, isCaseSensitive, contextWordCount } =
+    parameters;
 
-  const termValues = terms.map((term) => stringLiteral(term));
-  const contentExpression = isCaseSensitive
-    ? "string($string/@CONTENT)"
-    : "lower-case(string($string/@CONTENT))";
+  const fold = (expression: string): string =>
+    isCaseSensitive ? expression : `lower-case(${expression})`;
+  const keyExpression =
+    matchMode === "exact" ? `normalize-space(${fold("$text")})` : fold("$text");
   const matchExpression =
     matchMode === "exact"
-      ? `normalize-space(${contentExpression}) = $term`
-      : `contains(${contentExpression}, $term)`;
+      ? "$keys[$index + $offset - 1] eq $terms[$offset]"
+      : "contains($keys[$index + $offset - 1], $terms[$offset])";
+  const contextAttributes =
+    contextWordCount > 0
+      ? `
+      before="{string-join(subsequence($texts, max(($index - ${contextWordCount}, 1)), min(($index - 1, ${contextWordCount}))), " ")}"
+      after="{string-join(subsequence($texts, $last + 1, ${contextWordCount}), " ")}"
+      isTruncatedBefore="{$index - ${contextWordCount} gt 1}"
+      isTruncatedAfter="{$last + ${contextWordCount} lt $textCount}"`
+      : "";
 
   return `xquery version "1.0-ml";
 
-declare variable $terms := (${termValues.join(", ")});
+declare variable $terms := (${terms.map((term) => stringLiteral(term)).join(", ")});
+declare variable $termCount := count($terms);
+
+declare function local:joins-previous($words as element()*, $index as xs:integer) as xs:boolean {
+  let $word := $words[$index]
+  let $previous := $words[$index - 1]
+  let $whole := string($word/@SUBS_CONTENT)
+  return $whole ne ""
+    and string($word/@SUBS_TYPE) eq "HypPart2"
+    and string($previous/@SUBS_TYPE) eq "HypPart1"
+    and string($previous/@SUBS_CONTENT) eq $whole
+};
 
 let $ochre := doc(${stringLiteral(uuid)})/ochre
-let $ocrStrings :=
-  for $string in ${buildOcrWordPath("$ochre")}
-  where (some $term in $terms satisfies ${matchExpression})
-  return <ocrString
-    resourceUuid="{string($string/ancestor::*[local-name(.) = "resource"][1]/@uuid)}"
-    content="{string($string/@CONTENT)}"
-    x="{string($string/@HPOS)}"
-    y="{string($string/@VPOS)}"
-    width="{string($string/@WIDTH)}"
-    height="{string($string/@HEIGHT)}"
-    vertices="{string($string/@VERTICES)}"/>
+let $ocrMatches :=
+  for $layer in ${buildOcrLayerPath("$ochre")}
+  let $words := ${buildOcrWordPath("$layer")}
+  let $layerText := ${fold('string-join(($words/@CONTENT, $words/@SUBS_CONTENT), " ")')}
+  where (every $term in $terms satisfies contains($layerText, $term))
+  return
+    let $wordCount := count($words)
+    let $heads :=
+      if (exists($words/@SUBS_TYPE))
+      then
+        for $index in (1 to $wordCount)
+        where not(local:joins-previous($words, $index))
+        return $index
+      else (1 to $wordCount)
+    let $texts :=
+      for $head in $heads
+      let $word := $words[$head]
+      return string(($word/@SUBS_CONTENT[. ne ""], $word/@CONTENT)[1])
+    let $keys := for $text in $texts return ${keyExpression}
+    let $textCount := count($texts)
+    let $owner := $layer/ancestor::*[local-name(.) = "resource"][1]
+    let $pageNumber :=
+      if (exists($owner))
+      then count($owner/preceding-sibling::*[local-name(.) = "resource"]) + 1
+      else ()
+    for $index in (1 to $textCount - $termCount + 1)
+    where (every $offset in (1 to $termCount) satisfies ${matchExpression})
+    return
+      let $last := $index + $termCount - 1
+      let $firstWord := $heads[$index]
+      let $lastWord := if ($last lt $textCount) then $heads[$last + 1] - 1 else $wordCount
+      return <ocrMatch
+        resourceUuid="{string($owner/@uuid)}"
+        pageNumber="{$pageNumber}"
+        text="{string-join(subsequence($texts, $index, $termCount), " ")}"${contextAttributes}>{
+        for $string in subsequence($words, $firstWord, $lastWord - $firstWord + 1)
+        return <ocrString
+          content="{string($string/@CONTENT)}"
+          x="{string($string/@HPOS)}"
+          y="{string($string/@VPOS)}"
+          width="{string($string/@WIDTH)}"
+          height="{string($string/@HEIGHT)}"
+          vertices="{string($string/@VERTICES)}"/>
+      }</ocrMatch>
 
-return <ochre>${OCHRE_RESPONSE_PADDING}<ocrStrings found="{exists($ochre)}">{$ocrStrings}</ocrStrings></ochre>`;
+return <ochre>${OCHRE_RESPONSE_PADDING}<ocrMatches found="{exists($ochre)}">{$ocrMatches}</ocrMatches></ochre>`;
 }
 
 /**
-Fetches and parses the OCR strings of an OCHRE item that match a search value
+Fetches the OCR matches of an OCHRE item for a search value
 
 Resources may carry an `<ocr>` layer whose internal hierarchy is irregular
-and therefore not parsed. Only its word nodes are returned, wherever they
-occur in that subtree, in document order. A word node is any element whose
-name is `string` in any casing and any namespace, and matching reads its
-`CONTENT` attribute rather than its text content.
+and therefore not parsed. Only its word nodes are read, wherever they occur
+in that subtree. A word node is any element named `String` or `string` in
+any namespace, and matching reads its `CONTENT` attribute, or its
+`SUBS_CONTENT` attribute when the word is hyphenated across two lines.
 
-Each word node holds a single OCR word, so a multi-word search value is split
-on whitespace and a node is returned when it matches any one term. Nested
-child Resources are searched too, with `resourceUuid` naming the Resource
-each match belongs to.
+Each word node holds a single OCR word, so the search value is split on
+whitespace and read as a phrase: a match is a run of consecutive words in
+which each word matches its term, so a single-term search matches every word
+that matches the term. Every OCR layer is one page, and nested child Resources are
+searched too, with `resourceUuid` and `pageNumber` naming the page each
+match is on. Matches are returned in document order.
 
 @param uuid - The UUID of the OCHRE item to read the OCR layer of
-@param value - The search value to match against each OCR string's content
+@param value - The search value, matched as a phrase of whitespace-separated terms
 @param options - Options for the fetch
-@param options.matchMode - Whether a term has to be contained in a string's content ("includes", the default) or equal it ("exact")
+@param options.matchMode - Whether each term has to be contained in its word ("includes", the default) or equal it ("exact")
 @param options.isCaseSensitive - Whether matching is case sensitive, defaulting to false
+@param options.contextWordCount - The number of words of context to return on either side of each match, within its page, defaulting to 0 for no context
 @param options.fetch - The fetch function to use
-@returns The matching OCR strings, an empty array when the item has no OCR
-layer or nothing matches, and a null output on fetch/parse errors
+@returns The OCR matches, an empty array when the item has no OCR layer or
+nothing matches, and a null output on fetch/parse errors
 */
 export async function fetchItemOcrData(
   uuid: string,
@@ -173,10 +259,11 @@ export async function fetchItemOcrData(
   options?: OchreRequestOptions & {
     matchMode?: "includes" | "exact";
     isCaseSensitive?: boolean;
+    contextWordCount?: number;
   },
 ): Promise<
-  | { ocrStrings: Array<OcrString>; error: null; detailedError: null }
-  | { ocrStrings: null; error: string; detailedError: string }
+  | { ocrMatches: Array<OcrMatch>; error: null; detailedError: null }
+  | { ocrMatches: null; error: string; detailedError: string }
 > {
   try {
     const parameters = v.parse(itemOcrDataParametersSchema, {
@@ -184,17 +271,18 @@ export async function fetchItemOcrData(
       value,
       matchMode: options?.matchMode,
       isCaseSensitive: options?.isCaseSensitive,
-    });
-    const terms = getSearchTerms({
-      value: parameters.value,
-      isCaseSensitive: parameters.isCaseSensitive,
+      contextWordCount: options?.contextWordCount,
     });
 
     const xquery = buildXQuery({
       uuid: parameters.uuid,
-      terms,
+      terms: getSearchTerms({
+        value: parameters.value,
+        isCaseSensitive: parameters.isCaseSensitive,
+      }),
       matchMode: parameters.matchMode,
       isCaseSensitive: parameters.isCaseSensitive,
+      contextWordCount: parameters.contextWordCount,
     });
 
     const output = await requestOchre({
@@ -204,7 +292,7 @@ export async function fetchItemOcrData(
       options,
     });
 
-    const { found, ocrString } = output.result.ochre.ocrStrings;
+    const { found, ocrMatch } = output.result.ochre.ocrMatches;
 
     if (found !== "true") {
       throw new Error(`No OCHRE item found for UUID: ${parameters.uuid}`, {
@@ -212,32 +300,45 @@ export async function fetchItemOcrData(
       });
     }
 
-    const parsedOcrStrings =
-      ocrString == null
-        ? []
-        : Array.isArray(ocrString)
-          ? ocrString
-          : [ocrString];
-    const ocrStrings: Array<OcrString> = Array.from(
-      parsedOcrStrings,
-      (parsedOcrString) => ({
-        resourceUuid:
-          parsedOcrString.resourceUuid !== ""
-            ? parsedOcrString.resourceUuid
-            : null,
-        content: parsedOcrString.content,
-        x: parseOcrStringNumber(parsedOcrString.x),
-        y: parseOcrStringNumber(parsedOcrString.y),
-        width: parseOcrStringNumber(parsedOcrString.width),
-        height: parseOcrStringNumber(parsedOcrString.height),
-        vertices: parseOcrStringVertices(parsedOcrString.vertices),
-      }),
-    );
+    const ocrMatches: Array<OcrMatch> = [];
 
-    return { ocrStrings, error: null, detailedError: null };
+    for (const parsedOcrMatch of toArray(ocrMatch)) {
+      const strings: Array<OcrString> = Array.from(
+        toArray(parsedOcrMatch.ocrString),
+        (parsedOcrString) => ({
+          content: parsedOcrString.content,
+          x: parseOcrNumber(parsedOcrString.x),
+          y: parseOcrNumber(parsedOcrString.y),
+          width: parseOcrNumber(parsedOcrString.width),
+          height: parseOcrNumber(parsedOcrString.height),
+          vertices: parseOcrStringVertices(parsedOcrString.vertices),
+        }),
+      );
+
+      ocrMatches.push({
+        resourceUuid:
+          parsedOcrMatch.resourceUuid !== ""
+            ? parsedOcrMatch.resourceUuid
+            : null,
+        pageNumber: parseOcrNumber(parsedOcrMatch.pageNumber),
+        text: parsedOcrMatch.text,
+        strings,
+        context:
+          parameters.contextWordCount > 0
+            ? {
+                before: parsedOcrMatch.before,
+                after: parsedOcrMatch.after,
+                isTruncatedBefore: parsedOcrMatch.isTruncatedBefore === "true",
+                isTruncatedAfter: parsedOcrMatch.isTruncatedAfter === "true",
+              }
+            : null,
+      });
+    }
+
+    return { ocrMatches, error: null, detailedError: null };
   } catch (error) {
     return {
-      ocrStrings: null,
+      ocrMatches: null,
       ...getErrorOutput(error, "Failed to fetch item OCR data"),
     };
   }

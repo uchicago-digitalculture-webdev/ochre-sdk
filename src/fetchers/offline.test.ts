@@ -93,9 +93,11 @@ describe("fetchGallery", () => {
 describe("fetchItemOcrData", () => {
   it("matches OCR words by case-folded local name and scopes the search to one document", async () => {
     const mock = ochreFixtureFetch(
-      ochre(`<ocrStrings found="true">
-  <ocrString resourceUuid="${CHILD_UUID}" content="Chicago" x="10" y="20" width="30" height="40" vertices="" />
-</ocrStrings>`),
+      ochre(`<ocrMatches found="true">
+  <ocrMatch resourceUuid="${CHILD_UUID}" pageNumber="2" text="Chicago">
+    <ocrString content="Chicago" x="10" y="20" width="30" height="40" vertices="" />
+  </ocrMatch>
+</ocrMatches>`),
     );
 
     const result = await fetchItemOcrData(ITEM_UUID, "Chicago", {
@@ -103,28 +105,29 @@ describe("fetchItemOcrData", () => {
     });
 
     expect(result.error).toBeNull();
-    expect(result.ocrStrings?.[0]).toMatchObject({
+    expect(result.ocrMatches?.[0]).toMatchObject({
       resourceUuid: CHILD_UUID,
-      content: "Chicago",
-      x: 10,
-      y: 20,
+      pageNumber: 2,
+      text: "Chicago",
+      strings: [{ content: "Chicago", x: 10, y: 20 }],
+      context: null,
     });
 
     const body = mock.requests[0]!.body;
     expect(body).toContain(`doc("${ITEM_UUID}")`);
-    expect(body).toContain('lower-case(local-name(.)) = "ocr"');
-    expect(body).toContain('lower-case(local-name(.)) = "string"');
+    expect(body).toContain('local-name(.) = "ocr"');
+    expect(body).toContain('local-name(.) = ("String", "string")');
     expect(body).not.toContain("local:omit-supplemental(");
   });
 
   it("reports an item with no OCR layer as an error rather than an empty result", async () => {
-    const mock = ochreFixtureFetch(ochre(`<ocrStrings found="false" />`));
+    const mock = ochreFixtureFetch(ochre(`<ocrMatches found="false" />`));
 
     const result = await fetchItemOcrData(ITEM_UUID, "Chicago", {
       fetch: mock.fetch,
     });
 
-    expect(result.ocrStrings).toBeNull();
+    expect(result.ocrMatches).toBeNull();
     expect(result.error).not.toBeNull();
   });
 });

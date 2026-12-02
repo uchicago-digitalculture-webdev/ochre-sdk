@@ -395,7 +395,7 @@ Positioned OCR string in OCHRE
 
 OCHRE gives no guarantee about the node hierarchy inside a Resource's
 `<ocr>` layer, so only its word nodes are parsed, at whatever depth they
-occur. A word node is any element named `string` in any casing and any
+occur. A word node is any element named `String` or `string` in any
 namespace, and its text is read from the `CONTENT` attribute.
 
 `x` and `y` come from `HPOS` and `VPOS` and locate the top-left corner of
@@ -403,18 +403,47 @@ the word's box, while `vertices` comes from `VERTICES` and is its full
 bounding polygon, which is not necessarily rectangular. Every geometry
 attribute is optional in the source, so each one is null when absent or
 unparseable, and `vertices` is then empty.
-
-`resourceUuid` is the Resource that owns the OCR layer, which differs from
-the requested item when the OCR lives on a child Resource.
 */
 export type OcrString = {
-  resourceUuid: string | null;
   content: string;
   x: number | null;
   y: number | null;
   width: number | null;
   height: number | null;
   vertices: Array<{ x: number; y: number }>;
+};
+
+/**
+OCR search match in OCHRE
+
+A match is one occurrence of the search phrase on one page: a run of
+consecutive words in which each word matches its term. `strings` holds the
+positioned words of the run, and a word hyphenated across two lines
+contributes both halves.
+
+`text` is the run as it reads, with hyphenated words rejoined from their
+`SUBS_CONTENT`, which also count as one word in the phrase and in the
+context. `context` holds the words on either side, within the same
+page, and is null unless context was requested. Its `isTruncatedBefore` and
+`isTruncatedAfter` flags are true when the page has more words beyond the
+context.
+
+`resourceUuid` is the Resource that owns the page's OCR layer, which differs
+from the requested item when the OCR lives on a child Resource.
+`pageNumber` is the 1-based position of that Resource among its sibling
+Resources, which is the page order of a multi-page document.
+*/
+export type OcrMatch = {
+  resourceUuid: string | null;
+  pageNumber: number | null;
+  text: string;
+  strings: Array<OcrString>;
+  context: {
+    before: string;
+    after: string;
+    isTruncatedBefore: boolean;
+    isTruncatedAfter: boolean;
+  } | null;
 };
 
 /**

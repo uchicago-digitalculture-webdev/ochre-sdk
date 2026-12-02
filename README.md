@@ -57,8 +57,7 @@ present and `error` is `null`; on failure, the parsed value is `null` and
   `category` lets the XQuery search only the matching OCHRE collection.
 - `fetchItemLinks(uuid, options)` fetches items linked from a source item and
   parses them as embedded OCHRE items.
-- `fetchItemOcrData(uuid, value, options)` fetches the positioned OCR strings of
-  an item that match a search value, for drawing hit boxes over a scanned page.
+- `fetchItemOcrData(uuid, value, options)` searches the OCR text of an item and returns each match with its page, the positioned words you need to draw hit boxes over the scanned page, and, if you ask for it, the words around the match for a result snippet.
 - `fetchGallery(params, options)` fetches paginated resource galleries with an
   optional label filter.
 - `fetchWebsite(abbreviation, options)` fetches an OCHRE website presentation
@@ -221,23 +220,34 @@ Set item projections do not carry the OCR layer, so an `ocr` leaf is resolved by
 
 ## OCR Data
 
-A Resource may carry an `<ocr>` layer holding the positioned output of an OCR run. The node hierarchy inside that layer is irregular and is not parsed, but any word node within it, at any depth, is read as one positioned OCR string. A word node is any element named `string` in any casing and any namespace, and its text comes from the `CONTENT` attribute rather than from the element's text content.
+A Resource can carry an `<ocr>` layer with the positioned output of an OCR run, and a multi-page document usually keeps one layer on each of its child Resources, one per page. The node hierarchy inside a layer is irregular and is not parsed, but any word node within it, at any depth, is read as one positioned OCR string. A word node is any element named `String` or `string` in any namespace, and its text comes from the `CONTENT` attribute rather than from the element's text content.
 
 ```ts
 import { fetchItemOcrData } from "ochre-sdk";
 
-const result = await fetchItemOcrData("<item-uuid>", "Artifact", {
-  matchMode: "exact",
+const result = await fetchItemOcrData("<item-uuid>", "Madeline", {
+  contextWordCount: 8,
 });
 
-for (const ocrString of result.ocrStrings ?? []) {
-  console.log(ocrString.content, ocrString.x, ocrString.y, ocrString.vertices);
+for (const match of result.ocrMatches ?? []) {
+  console.log(
+    match.pageNumber,
+    match.context?.before,
+    match.text,
+    match.context?.after,
+  );
 }
 ```
 
-`x` and `y` come from `HPOS` and `VPOS` and give the top-left corner of the box, `width` and `height` its size, and `vertices` comes from `VERTICES` and is its full bounding polygon, which is not always rectangular. Each geometry field is null when the source attribute is absent or unparseable, and `vertices` is then empty. `resourceUuid` names the Resource that owns the OCR layer, which differs from the requested item when the OCR lives on a child Resource.
+Because a word node holds a single OCR word, matching runs against each word, which defaults to case-insensitive `includes`, and the search value is split on whitespace and matched as a phrase. A match is a run of consecutive words in which the first word matches the first term, the second word matches the second term, and so on. With `includes`, each word only has to contain its term, so searching for `"whitman madeline"` finds `Whitman, Madeline` despite the comma, while `exact` requires each word to equal its term. Searching for `"Chicago University"` does not match `University of Chicago`, and a single-term search matches every word that matches the term, each as its own match. Matches come back in document order, and an item with no OCR layer, or with no matches, returns an empty array, though requesting an item that does not exist is an error.
 
-Matching defaults to case-insensitive `includes` and runs against each string's `CONTENT`. Because a `<string>` holds a single OCR word, a multi-word search value is split on whitespace and a string is returned when it matches any one term. Requesting an item that does not exist is an error; an item with no OCR layer, or no matches, returns an empty array.
+`resourceUuid` names the Resource that owns the page's OCR layer, which differs from the requested item when the OCR lives on a child Resource, and `pageNumber` gives the 1-based position of that Resource among its sibling Resources. You can use `resourceUuid` to navigate to the page and `pageNumber` to label it.
+
+Pass `contextWordCount` to get that many words on either side of each match in `context.before` and `context.after`. The context crosses lines and blocks but never leaves the page, and `context.isTruncatedBefore` and `context.isTruncatedAfter` tell you whether the page has more words beyond it, so you know when to draw an ellipsis. The context is counted in whole words, and if you need snippets of an even length, you can trim it to a character budget in your UI. Without `contextWordCount`, `context` is null and the search skips the extra work.
+
+`strings` holds the positioned words of the match, and `x` and `y` come from `HPOS` and `VPOS` and give the top-left corner of each box, `width` and `height` give its size, and `vertices` comes from `VERTICES` and is its full bounding polygon, which is not always rectangular. Each geometry field is null when the source attribute is absent or unparseable, in which case `vertices` is empty.
+
+A word hyphenated across two lines is matched by its whole form from `SUBS_CONTENT`, so it counts as one word in both a phrase and the context, and searching for `"He conceived of"` finds `He con-` at the end of one line and `ceived of` at the start of the next, with the match holding both halves in `strings` (one box on each line) and its `text` and context showing the word whole.
 
 ## Helpers And Types
 

@@ -7,6 +7,7 @@ import type {
 import type { OchreContentLanguage, OchreQueryContext } from "#/xquery.js";
 import { BELONGS_TO_COLLECTION_UUID } from "#/constants.js";
 import {
+  buildOcrLayerPath,
   buildOcrWordPath,
   OCR_LAYER_ELEMENT_NAME,
   OCR_WORD_CONTENT_ATTRIBUTE,
@@ -1149,7 +1150,7 @@ function registerOcrPhraseHelper(context: QueryCompilerContext): string {
   context.helperDeclarations.push(
     `declare function ${helperName}($resource as node(), $terms as xs:string*, $isCaseSensitive as xs:boolean) as xs:boolean {
   let $contents :=
-    for $word in ${buildOcrWordPath("$resource")}
+    for $word in ${buildOcrWordPath(buildOcrLayerPath("$resource"))}
     return if ($isCaseSensitive) then string($word/@${OCR_WORD_CONTENT_ATTRIBUTE}) else lower-case(string($word/@${OCR_WORD_CONTENT_ATTRIBUTE}))
   let $needles :=
     for $term in $terms
