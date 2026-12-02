@@ -4,3 +4,7 @@ minimumReleaseAgeExclude:
 # Overrides for packages that have vulnerability alerts raised by Dependabot
 overrides:
   minimatch: 10.2.5
+
+permissions:
+  tsdown:
+    skills: false
