@@ -36,6 +36,10 @@ A property value carries its text in four different attributes and OCHRE picks b
 
 A value whose `dataType` is **IDREF** points at a propertyValue item rather than holding text, so the value it stands for is that item's UUID.
 
+A **taxonomy** is the Tree in which a project defines its properties, with its items alternating between propertyVariables and propertyValues to any depth. A variable holds the values it allows, and a value can hold the variables nested under it, the same way an item's properties nest.
+
+Values of a **derived** property are computed by OCHRE from other data instead of being entered by someone. The `derivation` attribute names how the value was computed and takes one of `aggregation`, `calculation`, `concatenation`, `conversion`, `count`, `definition`, `geolocation`, `maximum`, `minimum`, `selection`, `semanticWeb`, or `substitution`. OCHRE puts the attribute in two places: on the propertyVariable in the taxonomy, which marks the whole property as derived, and on each `<value>` an item carries, which records how that particular value was produced.
+
 A **facet** is a count of how many items in a Set carry a given property value, which is what drives filter sidebars. Facets are grouped by the canonical value a property stands for, which OCHRE has to decide before it can count.
 
 A Set can carry **styles**, which give the items holding a property value a look, such as the fill color of their shape on a map. Each style lists properties naming the variable and value it applies to, and each such property holds its look as **styleProperties**: one string of `;`-separated `key=value` pairs, such as `polygonFillPattern=Hollow;polygonFillColor=#AF8406`. A style property can nest like any other, and a nested one can carry a look of its own.

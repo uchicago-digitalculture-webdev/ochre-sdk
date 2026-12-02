@@ -712,6 +712,21 @@ const XMLPropertyRelation = v.picklist([
   "inverse",
 ] as const satisfies ReadonlyArray<XML.XMLPropertyRelation>);
 
+const XMLPropertyDerivation = v.picklist([
+  "aggregation",
+  "calculation",
+  "concatenation",
+  "conversion",
+  "count",
+  "definition",
+  "geolocation",
+  "maximum",
+  "minimum",
+  "selection",
+  "semanticWeb",
+  "substitution",
+] as const satisfies ReadonlyArray<XML.XMLPropertyDerivation>);
+
 const XMLProperty: v.GenericSchema<unknown, XML.XMLProperty> = v.lazy(() =>
   v.object(
     {
@@ -789,6 +804,7 @@ const XMLProperty: v.GenericSchema<unknown, XML.XMLProperty> = v.lazy(() =>
             isUncertain: v.optional(
               v.literal("true", "XMLProperty: isUncertain is true"),
             ),
+            derivation: v.optional(XMLPropertyDerivation),
             href: v.optional(
               v.string("XMLProperty: href is string and optional"),
             ),
@@ -1915,6 +1931,14 @@ const XMLPropertyValue = v.object(
     bibliographies: v.optional(
       v.object({ bibliography: v.array(XMLBibliography) }),
     ),
+    propertyVariable: v.optional(
+      v.array(
+        v.lazy(
+          (): v.GenericSchema<unknown, XML.XMLPropertyVariable> =>
+            XMLPropertyVariable,
+        ),
+      ),
+    ),
   },
   "XMLPropertyValue: Shape error",
 );
@@ -1925,6 +1949,7 @@ const XMLPropertyVariable = v.object(
     type: v.optional(
       v.string("XMLPropertyVariable: type is string and optional"),
     ),
+    derivation: v.optional(XMLPropertyDerivation),
     coordinates: v.optional(XMLCoordinates),
     links: v.optional(
       v.lazy((): v.GenericSchema<unknown, XML.XMLLink> => XMLLink),
@@ -1946,6 +1971,14 @@ const XMLPropertyVariable = v.object(
     notes: v.optional(v.object({ note: v.array(XMLNote) })),
     bibliographies: v.optional(
       v.object({ bibliography: v.array(XMLBibliography) }),
+    ),
+    propertyValue: v.optional(
+      v.array(
+        v.lazy(
+          (): v.GenericSchema<unknown, XML.XMLPropertyValue> =>
+            XMLPropertyValue,
+        ),
+      ),
     ),
   },
   "XMLPropertyVariable: Shape error",

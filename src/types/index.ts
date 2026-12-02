@@ -470,6 +470,7 @@ export type PropertyValueContent<T extends LanguageCodes = LanguageCodes> =
       hierarchy: { isLeaf: boolean; level: number | null };
       label: MultilingualString<T> | null;
       isUncertain: boolean;
+      derivation: PropertyDerivation | null;
       category: string | null;
       type: string | null;
       uuid: string | null;
@@ -546,6 +547,23 @@ export type QueryablePropertyValueDataType = Exclude<
 >;
 
 export type PropertyRelation = "related" | "inverse";
+
+/**
+How OCHRE derived a property value from other data
+*/
+export type PropertyDerivation =
+  | "aggregation"
+  | "calculation"
+  | "concatenation"
+  | "conversion"
+  | "count"
+  | "definition"
+  | "geolocation"
+  | "maximum"
+  | "minimum"
+  | "selection"
+  | "semanticWeb"
+  | "substitution";
 
 type WithSetItemProperties<
   U extends { properties: Array<Property<T>> },
@@ -1170,11 +1188,13 @@ export type PropertyVariable<
 > = Prettify<
   BaseItem<"propertyVariable", T, U> & {
     type: string | null;
+    derivation: PropertyDerivation | null;
     coordinates: Array<Coordinates<T>>;
     links: ItemLinks<T>;
     reverseLinks: ItemLinks<T>;
     notes: Array<Note<T>>;
     bibliographies: Array<Bibliography<T, "embedded">>;
+    values: Array<PropertyValue<T, "embedded">>;
   }
 >;
 
@@ -1192,6 +1212,7 @@ export type PropertyValue<
     notes: Array<Note<T>>;
     properties: Array<Property<T>>;
     bibliographies: Array<Bibliography<T, "embedded">>;
+    variables: Array<PropertyVariable<T, "embedded">>;
   }
 >;
 

@@ -1088,6 +1088,7 @@ function parsePropertyValueContent<T extends ReadonlyArray<string>>(
     },
     label: rawLabel,
     isUncertain: value.isUncertain === "true",
+    derivation: value.derivation ?? null,
     category: value.category ?? null,
     type: value.type ?? null,
     uuid: value.uuid == null || value.uuid === "" ? null : value.uuid,
@@ -2241,6 +2242,7 @@ function parsePropertyVariable<T extends ReadonlyArray<string>>(
   return {
     ...parseBaseItem("propertyVariable", rawPropertyVariable, options),
     type: rawPropertyVariable.type ?? null,
+    derivation: rawPropertyVariable.derivation ?? null,
     coordinates: parseCoordinates(rawPropertyVariable.coordinates, options),
     links: parseLinks(rawPropertyVariable.links, options),
     reverseLinks: parseReverseLinks(rawPropertyVariable.reverseLinks, options),
@@ -2248,6 +2250,9 @@ function parsePropertyVariable<T extends ReadonlyArray<string>>(
     bibliographies: parseBibliographyList(
       rawPropertyVariable.bibliographies,
       options,
+    ),
+    values: Array.from(rawPropertyVariable.propertyValue ?? [], (value) =>
+      parsePropertyValue(value, options),
     ),
   };
 }
@@ -2266,6 +2271,9 @@ function parsePropertyValue<T extends ReadonlyArray<string>>(
     bibliographies: parseBibliographyList(
       rawPropertyValue.bibliographies,
       options,
+    ),
+    variables: Array.from(rawPropertyValue.propertyVariable ?? [], (variable) =>
+      parsePropertyVariable(variable, options),
     ),
   };
 }

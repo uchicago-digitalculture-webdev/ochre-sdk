@@ -231,6 +231,20 @@ export type XMLNote = Partial<XMLContent> &
 
 export type XMLPropertyRelation = "related" | "inverse";
 
+export type XMLPropertyDerivation =
+  | "aggregation"
+  | "calculation"
+  | "concatenation"
+  | "conversion"
+  | "count"
+  | "definition"
+  | "geolocation"
+  | "maximum"
+  | "minimum"
+  | "selection"
+  | "semanticWeb"
+  | "substitution";
+
 export type XMLProperty = {
   label: (XMLContent | XMLString) & {
     uuid: string;
@@ -254,6 +268,7 @@ export type XMLProperty = {
       href?: string;
       rawValue?: string;
       isUncertain?: "true";
+      derivation?: XMLPropertyDerivation;
       payload?: string;
     }
   >;
@@ -484,11 +499,13 @@ export type XMLPerson = XMLBaseItem &
 
 export type XMLPropertyVariable = XMLBaseItem & {
   type?: string;
+  derivation?: XMLPropertyDerivation;
   coordinates?: XMLCoordinates;
   links?: XMLLink;
   reverseLinks?: XMLLink | XMLDataItem | Array<XMLLink | XMLDataItem>;
   notes?: { note: Array<XMLNote> };
   bibliographies?: { bibliography: Array<XMLBibliography> };
+  propertyValue?: Array<XMLPropertyValue>;
 };
 
 export type XMLPropertyValue = XMLBaseItem & {
@@ -498,6 +515,7 @@ export type XMLPropertyValue = XMLBaseItem & {
   notes?: { note: Array<XMLNote> };
   properties?: { property: Array<XMLProperty> };
   bibliographies?: { bibliography: Array<XMLBibliography> };
+  propertyVariable?: Array<XMLPropertyVariable>;
 };
 
 export type XMLItemView = { resource?: Array<XMLWebsiteResource> };
