@@ -428,12 +428,17 @@ page, and is null unless context was requested. Its `isTruncatedBefore` and
 `isTruncatedAfter` flags are true when the page has more words beyond the
 context.
 
+`id` is unique among the matches of the requested item and is the same for
+the same match on every fetch while its OCR layer is unchanged, so it can key
+a list or a selection. It is opaque and is not meant to be parsed.
+
 `resourceUuid` is the Resource that owns the page's OCR layer, which differs
 from the requested item when the OCR lives on a child Resource.
 `pageNumber` is the 1-based position of that Resource among its sibling
 Resources, which is the page order of a multi-page document.
 */
 export type OcrMatch = {
+  id: string;
   resourceUuid: string | null;
   pageNumber: number | null;
   text: string;

@@ -94,7 +94,7 @@ describe("fetchItemOcrData", () => {
   it("matches OCR words by case-folded local name and scopes the search to one document", async () => {
     const mock = ochreFixtureFetch(
       ochre(`<ocrMatches found="true">
-  <ocrMatch resourceUuid="${CHILD_UUID}" pageNumber="2" text="Chicago">
+  <ocrMatch id="${ITEM_UUID}:1:1" resourceUuid="${CHILD_UUID}" pageNumber="2" text="Chicago">
     <ocrString content="Chicago" x="10" y="20" width="30" height="40" vertices="" />
   </ocrMatch>
 </ocrMatches>`),
@@ -106,6 +106,7 @@ describe("fetchItemOcrData", () => {
 
     expect(result.error).toBeNull();
     expect(result.ocrMatches?.[0]).toMatchObject({
+      id: `${ITEM_UUID}:1:1`,
       resourceUuid: CHILD_UUID,
       pageNumber: 2,
       text: "Chicago",

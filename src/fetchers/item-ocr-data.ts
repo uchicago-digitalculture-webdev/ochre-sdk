@@ -27,6 +27,7 @@ const ocrStringSchema = v.object({
 Schema for a single OCR match in the OCHRE API response
 */
 const ocrMatchSchema = v.object({
+  id: v.string(),
   resourceUuid: v.optional(v.string(), ""),
   pageNumber: v.optional(v.string(), ""),
   text: v.optional(v.string(), ""),
@@ -126,6 +127,11 @@ form in `SUBS_CONTENT`. The two nodes are read as one word, so a phrase
 spanning a hyphenated word still lines up term by term, and the hyphenation
 check only runs on pages that carry a `SUBS_TYPE` at all.
 
+A match's ID joins the requested UUID, the position of its layer in the item,
+and the position of its first word node in that layer. A phrase starts at
+most one match per word, so the ID is unique, and it reads only document
+positions, so it holds for any OCR source and repeats on every fetch.
+
 The matches are wrapped in an `<ocrMatches>` element carrying a `found`
 flag, which tells "no such item" apart from "no matches".
 @param parameters - The parameters for the fetch
@@ -180,7 +186,7 @@ declare function local:joins-previous($words as element()*, $index as xs:integer
 
 let $ochre := doc(${stringLiteral(uuid)})/ochre
 let $ocrMatches :=
-  for $layer in ${buildOcrLayerPath("$ochre")}
+  for $layer at $layerIndex in ${buildOcrLayerPath("$ochre")}
   let $words := ${buildOcrWordPath("$layer")}
   let $layerText := ${fold('string-join(($words/@CONTENT, $words/@SUBS_CONTENT), " ")')}
   where (every $term in $terms satisfies contains($layerText, $term))
@@ -211,6 +217,7 @@ let $ocrMatches :=
       let $firstWord := $heads[$index]
       let $lastWord := if ($last lt $textCount) then $heads[$last + 1] - 1 else $wordCount
       return <ocrMatch
+        id="{concat(${stringLiteral(uuid)}, ":", $layerIndex, ":", $firstWord)}"
         resourceUuid="{string($owner/@uuid)}"
         pageNumber="{$pageNumber}"
         text="{string-join(subsequence($texts, $index, $termCount), " ")}"${contextAttributes}>{
@@ -316,6 +323,7 @@ export async function fetchItemOcrData(
       );
 
       ocrMatches.push({
+        id: parsedOcrMatch.id,
         resourceUuid:
           parsedOcrMatch.resourceUuid !== ""
             ? parsedOcrMatch.resourceUuid
