@@ -160,7 +160,7 @@ export type XMLCoordinatesSource =
       context: "inherited";
       label: XMLContent & { uuid: string };
       value?: Array<(XMLContent | XMLString) & { uuid?: string }>;
-      item: {
+      item?: {
         uuid?: string;
         label: (XMLContent | XMLString) & { uuid?: string };
       };

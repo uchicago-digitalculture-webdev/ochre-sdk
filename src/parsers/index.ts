@@ -846,13 +846,17 @@ function parseCoordinatesSource<T extends ReadonlyArray<string>>(
       };
     }
     case "inherited": {
+      const itemLabel = source.item?.label ?? source.value?.[0];
       return {
         context: "inherited",
         uuid: source.label.uuid,
         label: parseRequiredContentLike(source.label, options),
         item: {
-          uuid: source.item.label.uuid ?? source.item.uuid ?? null,
-          label: parseRequiredContentLike(source.item.label, options),
+          uuid: itemLabel?.uuid ?? source.item?.uuid ?? null,
+          label:
+            itemLabel == null
+              ? MultilingualString.empty(options.languages)
+              : parseRequiredContentLike(itemLabel, options),
         },
       };
     }

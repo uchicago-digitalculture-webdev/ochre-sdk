@@ -526,20 +526,22 @@ const XMLCoordinatesSource = v.variant("context", [
       ),
       label: XMLCoordinatesSourceLabel,
       value: v.optional(v.array(XMLCoordinatesSourceValue)),
-      item: v.object(
-        {
-          uuid: v.optional(
-            v.pipe(
-              v.string("XMLCoordinatesSource: uuid is string and optional"),
-              v.check(
-                isPseudoUuid,
-                "XMLCoordinatesSource: uuid is not a valid UUID",
+      item: v.optional(
+        v.object(
+          {
+            uuid: v.optional(
+              v.pipe(
+                v.string("XMLCoordinatesSource: uuid is string and optional"),
+                v.check(
+                  isPseudoUuid,
+                  "XMLCoordinatesSource: uuid is not a valid UUID",
+                ),
               ),
             ),
-          ),
-          label: XMLCoordinatesSourceValue,
-        },
-        "XMLCoordinatesSource: Shape error",
+            label: XMLCoordinatesSourceValue,
+          },
+          "XMLCoordinatesSource: Shape error",
+        ),
       ),
     },
     "XMLCoordinatesSource: Shape error",
