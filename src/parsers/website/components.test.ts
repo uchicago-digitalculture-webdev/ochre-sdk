@@ -82,6 +82,7 @@ function parameters(options: {
   return {
     componentProperty,
     componentReader: websitePresentationReader(componentProperty.properties),
+    presentationReader: websitePresentationReader(parsed),
     elementResource,
     websiteLinks,
     options: OPTIONS,

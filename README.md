@@ -65,7 +65,7 @@ present and `error` is `null`; on failure, the parsed value is `null` and
   style, collection, and item-page configuration.
 - `fetchSetItems(params, containedItemCategories, options)` fetches paginated
   Set search results with typed query and sort support.
-- `fetchItemLocations(params, options)` fetches the identification, coordinates, and chosen property values of every Set or Tree item matching a query without paging. You can pass `setScopeUuids`, `treeScopeUuids`, or both. Each item lists the scope Sets and Trees it belongs to; this allows a map to draw one layer per Set or Tree while a list pages through the same query.
+- `fetchItemLocations(params, options)` fetches the identification, coordinates, and chosen property values of every Set or Tree item matching a query without paging, scoped by `setScopeUuids`, `treeScopeUuids`, or both, and each item lists the scope Sets and Trees it belongs to, which lets a map draw one layer per Set or Tree while a list pages through the same query. When an item has coordinates from several properties, such as a place of birth and a place of death, pass `coordinatesPropertyVariableUuids` to keep only the coordinates that came from those property variables; a map component lists the ones it was set up to use in `coordinatesProperties`.
 - `fetchTreeItems(params, containedItemCategories, options)` is the same for a
   Tree, and is how to read a Tree too large to fetch whole. Items nested under
   headings come back flat, in document order.

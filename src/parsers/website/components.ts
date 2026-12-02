@@ -170,10 +170,10 @@ function parseCollectionPropertyOverrides<T extends ReadonlyArray<string>>(
 }
 
 /**
-Parses the "use-property" values defining which item properties a collection
-displays, returning `null` when none are set.
+Parses the "use-property" values naming the property variables a component
+works from, returning `null` when none are set.
 */
-function parseCollectionDisplayedProperties<T extends ReadonlyArray<string>>(
+function parseUsedProperties<T extends ReadonlyArray<string>>(
   reader: WebsitePresentationReader<T>,
 ): CollectionComponent<T>["displayedProperties"] {
   const property = reader.property("use-property");
@@ -181,16 +181,16 @@ function parseCollectionDisplayedProperties<T extends ReadonlyArray<string>>(
     return null;
   }
 
-  const displayedProperties: NonNullable<
+  const usedProperties: NonNullable<
     CollectionComponent<T>["displayedProperties"]
   > = [];
   for (const value of property.values) {
     if (value.uuid !== null) {
-      displayedProperties.push({ uuid: value.uuid, label: value.label });
+      usedProperties.push({ uuid: value.uuid, label: value.label });
     }
   }
 
-  return displayedProperties;
+  return usedProperties;
 }
 
 /**
@@ -210,7 +210,7 @@ function parseCollectionRelations<T extends ReadonlyArray<string>>(
       relationReader.value<
         CollectionComponent<T>["relations"][number]["variant"]
       >("variant");
-    const properties = parseCollectionDisplayedProperties(relationReader) ?? [];
+    const properties = parseUsedProperties(relationReader) ?? [];
     for (const property of properties) {
       relations.push({ ...property, variant });
     }
@@ -307,6 +307,7 @@ export type WebElementComponentParameters<T extends ReadonlyArray<string>> =
   WebElementContext<T> & {
     componentProperty: SimplifiedProperty<T>;
     componentReader: WebsitePresentationReader<T>;
+    presentationReader: WebsitePresentationReader<T>;
     elementResource: XMLWebsiteResource;
     websiteLinks: ItemLinks<T>;
     options: ParserOptions<T>;
@@ -766,7 +767,7 @@ function parseCollectionComponent<T extends ReadonlyArray<string>>(
   return {
     component: "collection",
     linkUuids: setLinks.map((link) => link.uuid),
-    displayedProperties: parseCollectionDisplayedProperties(componentReader),
+    displayedProperties: parseUsedProperties(componentReader),
     relations: parseCollectionRelations(componentReader),
     ...COLLECTION_PROPERTY_DEFAULTS,
     ...propertyOverrides,
@@ -1061,8 +1062,13 @@ const MAP_COMPONENT_DEFAULTS: Pick<
 function parseMapComponent<T extends ReadonlyArray<string>>(
   parameters: WebElementComponentParameters<T>,
 ): WebElementComponent<T> {
-  const { componentProperty, componentReader, elementResource, websiteLinks } =
-    parameters;
+  const {
+    componentProperty,
+    componentReader,
+    presentationReader,
+    elementResource,
+    websiteLinks,
+  } = parameters;
 
   type MapComponent = Extract<WebElementComponent<T>, { component: "map" }>;
   const linkUuids: Array<string> = [];
@@ -1139,6 +1145,8 @@ function parseMapComponent<T extends ReadonlyArray<string>>(
     component: "map",
     linkUuids,
     boundElementUuid: componentReader.uuid("bound-element"),
+    coordinatesProperties: parseUsedProperties(componentReader) ?? [],
+    styleUuid: presentationReader.uuid("style"),
     customBasemap,
     initialBounds,
     maximumBounds,
@@ -1287,8 +1295,7 @@ function parseQueryComponent<T extends ReadonlyArray<string>>(
   const collectionProperties: QueryComponent["collectionProperties"] =
     parseCollectionPropertyOverrides(overrideReader);
 
-  const displayedProperties =
-    parseCollectionDisplayedProperties(componentReader);
+  const displayedProperties = parseUsedProperties(componentReader);
   if (displayedProperties != null) {
     collectionProperties.displayedProperties = displayedProperties;
   }
@@ -1558,6 +1565,7 @@ export const WEB_ELEMENT_COMPONENT_PARSERS = {
 
 function parseWebElementProperties<T extends ReadonlyArray<string>>(
   componentProperty: SimplifiedProperty<T>,
+  presentationReader: WebsitePresentationReader<T>,
   elementResource: XMLWebsiteResource,
   options: ParserOptions<T>,
   context: WebElementContext<T>,
@@ -1584,6 +1592,7 @@ function parseWebElementProperties<T extends ReadonlyArray<string>>(
       componentProperty.properties,
       componentDefaultsReader(context.componentDefaults[component] ?? []),
     ),
+    presentationReader,
     elementResource,
     websiteLinks: parseLinks(elementResource.links, options),
     options,
@@ -1656,9 +1665,10 @@ export function parseWebElement<T extends ReadonlyArray<string>>(
     )})`,
   );
 
-  const componentProperty = websitePresentationReader(
+  const presentationReader = websitePresentationReader(
     presentationProperty.properties,
-  ).requiredProperty(
+  );
+  const componentProperty = presentationReader.requiredProperty(
     "component",
     `Component property not found for element (${formatXMLWebsiteResourceMetadata(
       elementResource,
@@ -1667,6 +1677,7 @@ export function parseWebElement<T extends ReadonlyArray<string>>(
 
   const properties = parseWebElementProperties(
     componentProperty,
+    presentationReader,
     elementResource,
     options,
     context,

@@ -521,6 +521,11 @@ export type WebElementComponent<T extends LanguageCodes = LanguageCodes> =
       component: "map";
       linkUuids: Array<string>;
       boundElementUuid: string | null;
+      coordinatesProperties: Array<{
+        uuid: string;
+        label: MultilingualString<T> | null;
+      }>;
+      styleUuid: string | null;
       customBasemap: string | null;
       initialBounds: [[number, number], [number, number]] | null;
       maximumBounds: [[number, number], [number, number]] | null;

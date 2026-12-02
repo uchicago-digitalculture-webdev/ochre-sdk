@@ -82,6 +82,7 @@ match into layers while a list pages through the same query with
 @param parameters.treeScopeUuids - The Tree scope UUIDs to search within
 @param parameters.queries - Recursive query tree used to filter matching items
 @param parameters.propertyVariableUuids - The property variables whose values each item should carry
+@param parameters.coordinatesPropertyVariableUuids - The property variables whose coordinates each item should keep, matched against each coordinate's source, such as a map component's `coordinatesProperties`; every coordinate is kept when empty
 @param parameters.isMapDataIncluded - Whether each item should carry its map polygons
 @param options - Options for the fetch
 @param options.website - The website the items are shown in, whose page and component settings each item's popupView starts from, as the website's own pages do
@@ -96,6 +97,7 @@ export async function fetchItemLocations<
     treeScopeUuids?: Array<string>;
     queries?: Query | null;
     propertyVariableUuids?: Array<string>;
+    coordinatesPropertyVariableUuids?: Array<string>;
     isMapDataIncluded?: boolean;
   },
   options?: FetchBaseOptions<TLanguages> & {
@@ -116,6 +118,7 @@ export async function fetchItemLocations(
     treeScopeUuids?: Array<string>;
     queries?: Query | null;
     propertyVariableUuids?: Array<string>;
+    coordinatesPropertyVariableUuids?: Array<string>;
     isMapDataIncluded?: boolean;
   },
   options?: FetchRuntimeOptions & {
@@ -137,6 +140,7 @@ export async function fetchItemLocations(
       belongsToCollectionScopeUuids,
       queries,
       propertyVariableUuids,
+      coordinatesPropertyVariableUuids,
       isMapDataIncluded,
     } = v.parse(itemLocationsParametersSchema, parameters);
 
@@ -235,7 +239,16 @@ export async function fetchItemLocations(
         identification: parseIdentification(itemLocation.identification, {
           languages,
         }),
-        coordinates: parseCoordinates(itemLocation.coordinates, { languages }),
+        coordinates: parseCoordinates(itemLocation.coordinates, {
+          languages,
+        }).filter(
+          (coordinate) =>
+            coordinatesPropertyVariableUuids.length === 0 ||
+            (coordinate.source != null &&
+              coordinatesPropertyVariableUuids.includes(
+                coordinate.source.uuid,
+              )),
+        ),
         mapData: parseSpatialUnitMapData(itemLocation.mapData),
         popupView: parsePopupView(
           itemLocation.popupView,

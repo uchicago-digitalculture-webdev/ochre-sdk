@@ -401,6 +401,7 @@ export const itemLocationsParametersSchema = v.pipe(
     belongsToCollectionScopeUuids: v.optional(v.array(uuidSchema), []),
     queries: setQueriesSchema,
     propertyVariableUuids: v.optional(v.array(uuidSchema), []),
+    coordinatesPropertyVariableUuids: v.optional(v.array(uuidSchema), []),
     isMapDataIncluded: v.optional(v.boolean(), false),
   }),
   v.check(
