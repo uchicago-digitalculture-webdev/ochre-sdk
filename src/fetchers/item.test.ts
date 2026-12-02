@@ -63,11 +63,11 @@ const TREE_UUIDS: ReadonlyArray<string> = [
   "af34bfce-1d9f-4e7d-9c6b-5d77e176c352",
 ];
 const BIBLIOGRAPHY_UUIDS: ReadonlyArray<string> = [
-  "1d7e9c31-fdee-47ca-8962-4f71eb99536d",
-  "32993fa4-a91f-46fc-b46e-ba89c78eb7a6",
+  "f776d90d-8538-4cd1-9cd0-1f72b783d0b3",
+  "fae43f20-d2a6-4652-8763-6c9f9abf57be",
   "0ba44014-f8d5-41d6-96fe-3020d1978d92",
   "148a3acb-ca28-47ae-92c4-d21e8fd127aa",
-  "53a6b4d9-3c5c-41b2-b623-051dd8afd50d",
+  "dfc927e0-16b9-414d-9dd5-686e412d0e80",
 ];
 const CONCEPT_UUIDS: ReadonlyArray<string> = [
   "f4feb402-dafa-4d43-b2b8-112f620249a7",
