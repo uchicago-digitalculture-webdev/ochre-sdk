@@ -126,6 +126,8 @@ export function getOchreItemUrl(
 export const BELONGS_TO_COLLECTION_UUID =
   "30054cb2-909a-4f34-8db9-8fe7369d691d";
 
+export const METADATA_COORDINATES_UUID = "7988b594-6cea-4177-86d9-eccaf166aa3a";
+
 export const PRESENTATION_ITEM_UUID = "f1c131b6-1498-48a4-95bf-a9edae9fd518";
 export const TEXT_ANNOTATION_UUID = "b9ca2732-78f4-416e-b77f-dae7647e68a9";
 export const TEXT_ANNOTATION_HOVER_CARD_UUID =

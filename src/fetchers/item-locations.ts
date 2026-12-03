@@ -8,6 +8,7 @@ import type { ItemLocation, Query } from "#/types/index.js";
 import type { Webpage, Website } from "#/types/website.js";
 import type { XMLItemLocationsData, XMLItemView } from "#/xml/types.js";
 import { normalizeItemCategory } from "#/categories.js";
+import { METADATA_COORDINATES_UUID } from "#/constants.js";
 import { getErrorOutput } from "#/errors.js";
 import { requestOchre } from "#/fetchers/request.js";
 import { parseRequiredContentLike } from "#/parsers/helpers.js";
@@ -82,7 +83,7 @@ match into layers while a list pages through the same query with
 @param parameters.treeScopeUuids - The Tree scope UUIDs to search within
 @param parameters.queries - Recursive query tree used to filter matching items
 @param parameters.propertyVariableUuids - The property variables whose values each item should carry
-@param parameters.coordinatesPropertyVariableUuids - The property variables whose coordinates each item should keep, matched against each coordinate's source, such as a map component's `coordinatesProperties`; every coordinate is kept when empty
+@param parameters.coordinatesPropertyVariableUuids - The property variables whose coordinates each item should keep, matched against each coordinate's source, where a coordinate without one counts as the "Coordinates, metadata" variable, such as a map component's `coordinatesProperties`; every coordinate is kept when empty
 @param parameters.isMapDataIncluded - Whether each item should carry its map polygons
 @param options - Options for the fetch
 @param options.website - The website the items are shown in, whose page and component settings each item's popupView starts from, as the website's own pages do
@@ -244,10 +245,9 @@ export async function fetchItemLocations(
         }).filter(
           (coordinate) =>
             coordinatesPropertyVariableUuids.length === 0 ||
-            (coordinate.source != null &&
-              coordinatesPropertyVariableUuids.includes(
-                coordinate.source.uuid,
-              )),
+            coordinatesPropertyVariableUuids.includes(
+              coordinate.source?.uuid ?? METADATA_COORDINATES_UUID,
+            ),
         ),
         mapData: parseSpatialUnitMapData(itemLocation.mapData),
         popupView: parsePopupView(
