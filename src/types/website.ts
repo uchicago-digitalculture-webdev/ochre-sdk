@@ -631,6 +631,7 @@ export type WebBlockLayout =
   | "grid"
   | "vertical-flex"
   | "horizontal-flex"
+  | "stack"
   | "accordion";
 
 export type WebBlockItem<T extends LanguageCodes = LanguageCodes> =

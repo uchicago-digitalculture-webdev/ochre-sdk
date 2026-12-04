@@ -28,6 +28,8 @@ const UUID = {
   scope: "10000000-0000-4000-8000-000000000011",
   segmentWrapper: "10000000-0000-4000-8000-000000000012",
   segmentTree: "10000000-0000-4000-8000-000000000013",
+  block: "10000000-0000-4000-8000-000000000015",
+  secondElement: "10000000-0000-4000-8000-000000000016",
 } as const;
 
 function xmlString(payload: string): XMLString {
@@ -121,7 +123,16 @@ function segmentTree() {
   };
 }
 
-function pageResource() {
+function pageResource(
+  resource: Array<object> = [
+    elementResource(),
+    {
+      uuid: UUID.segmentWrapper,
+      publicationDateTime: PUBLICATION_DATE,
+      segments: { tree: [segmentTree()] },
+    },
+  ],
+) {
   return {
     uuid: UUID.page,
     publicationDateTime: PUBLICATION_DATE,
@@ -131,18 +142,11 @@ function pageResource() {
       property: [property("presentation", "page")],
       simplify: "true",
     },
-    resource: [
-      elementResource(),
-      {
-        uuid: UUID.segmentWrapper,
-        publicationDateTime: PUBLICATION_DATE,
-        segments: { tree: [segmentTree()] },
-      },
-    ],
+    resource,
   };
 }
 
-function websiteData() {
+function websiteData(page = pageResource()) {
   return {
     result: {
       ochre: {
@@ -224,7 +228,7 @@ function websiteData() {
                 },
               ],
             },
-            items: { resource: [pageResource()] },
+            items: { resource: [page] },
           },
         ],
       },
@@ -400,6 +404,60 @@ describe("parseWebsite", () => {
     expect(element.content.getRichText("eng")).toContain(
       '<ExternalLink href="https://example.com/resource">Linked callout</ExternalLink>',
     );
+  });
+
+  it("parses a stack block with its viewport overwrites and keeps every item in order", () => {
+    const rawData = websiteData(
+      pageResource([
+        {
+          uuid: UUID.block,
+          publicationDateTime: PUBLICATION_DATE,
+          identification: identification("Stacked block"),
+          properties: {
+            property: [
+              property("presentation", "block", [
+                property("layout", "stack"),
+                property("overwrite-mobile", "block", [
+                  property("layout", "vertical"),
+                ]),
+              ]),
+            ],
+            simplify: "true",
+          },
+          resource: [
+            elementResource(),
+            { ...elementResource(), uuid: UUID.secondElement },
+          ],
+        },
+      ]),
+    );
+
+    const parsedSchema = v.safeParse(XMLWebsiteDataSchema, rawData);
+    if (!parsedSchema.success) {
+      throw new Error("Website XML fixture should satisfy the schema");
+    }
+
+    const website = parseWebsite(parsedSchema.output, {
+      languages: ["eng"] as const,
+    });
+
+    const parsedPage = website.items[0];
+    if (parsedPage?.type !== "page") {
+      throw new Error("Expected first Website item to be a page");
+    }
+
+    const block = parsedPage.items[0];
+    if (block?.type !== "block") {
+      throw new Error("Expected first page item to be a block");
+    }
+
+    expect(block.properties.default.layout).toBe("stack");
+    expect(block.properties.mobile).toStrictEqual({ layout: "vertical" });
+    expect(block.properties.tablet).toBeNull();
+    expect(block.items.map((item) => item.uuid)).toStrictEqual([
+      UUID.element,
+      UUID.secondElement,
+    ]);
   });
 });
 
