@@ -1,6 +1,7 @@
 export { DEFAULT_PAGE_SIZE } from "#/constants.js";
 export { fetchGallery } from "#/fetchers/gallery.js";
 export { fetchItemChildren } from "#/fetchers/item-children.js";
+export { fetchItemHasOcr } from "#/fetchers/item-has-ocr.js";
 export { fetchItemLinks } from "#/fetchers/item-links.js";
 export { fetchItemLocations } from "#/fetchers/item-locations.js";
 export { fetchItemOcrData } from "#/fetchers/item-ocr-data.js";

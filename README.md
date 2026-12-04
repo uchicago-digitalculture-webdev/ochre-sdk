@@ -58,6 +58,7 @@ present and `error` is `null`; on failure, the parsed value is `null` and
 - `fetchItemLinks(uuid, options)` fetches items linked from a source item and
   parses them as embedded OCHRE items.
 - `fetchItemOcrData(uuid, value, options)` searches the OCR text of an item and returns each match with its page, the positioned words you need to draw hit boxes over the scanned page, and, if you ask for it, the words around the match for a result snippet.
+- `fetchItemHasOcr(uuid, options)` tells you whether an item has OCR text you can search, which is what you need to decide whether to offer a search before you run one.
 - `fetchGallery(params, options)` fetches paginated resource galleries with an
   optional label filter.
 - `fetchWebsite(abbreviation, options)` fetches an OCHRE website presentation
@@ -240,6 +241,8 @@ for (const match of result.ocrMatches ?? []) {
 ```
 
 Because a word node holds a single OCR word, matching runs against each word, which defaults to case-insensitive `includes`, and the search value is split on whitespace and matched as a phrase. A match is a run of consecutive words in which the first word matches the first term, the second word matches the second term, and so on. With `includes`, each word only has to contain its term, so searching for `"whitman madeline"` finds `Whitman, Madeline` despite the comma, while `exact` requires each word to equal its term. Searching for `"Chicago University"` does not match `University of Chicago`, and a single-term search matches every word that matches the term, each as its own match. Matches come back in document order, and an item with no OCR layer, or with no matches, returns an empty array, though requesting an item that does not exist is an error.
+
+To check whether a search is worth offering at all, call `fetchItemHasOcr`, which reads the same layers as `fetchItemOcrData`, including the layers on nested page Resources, and returns `hasOcr: true` as soon as it finds one recognized word, so it stays fast on long documents. Like the search, it returns an error when the item does not exist. An item can carry OCR layers without any text, such as a scanned page that only holds an illustration, and for such an item `hasOcr` is `false`, because a search could never match.
 
 Every match has an `id` that is unique among the matches of the requested item and stays the same for the same match on every fetch, as long as the page's OCR layer is unchanged. It is built from where the match sits in the document, not from its geometry or text, which means you can use it as a key for a list of results or to remember a selected match; treat it as opaque and don't parse it.
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fetchGallery } from "#/fetchers/gallery.js";
 import { fetchItemChildren } from "#/fetchers/item-children.js";
+import { fetchItemHasOcr } from "#/fetchers/item-has-ocr.js";
 import { fetchItemLinks } from "#/fetchers/item-links.js";
 import { fetchItemOcrData } from "#/fetchers/item-ocr-data.js";
 import { fetchWebsiteMetadata } from "#/fetchers/website-metadata.js";
@@ -87,6 +88,61 @@ describe("fetchGallery", () => {
     expect(result.gallery?.resources[0]?.uuid).toBe(CHILD_UUID);
     expect(result.gallery?.maxLength).toBe(1);
     expect(mock.requests[0]!.body).toContain(ITEM_UUID);
+  });
+});
+
+describe("fetchItemHasOcr", () => {
+  it("checks for a recognized word on the same document and paths the OCR search reads", async () => {
+    const mock = ochreFixtureFetch(
+      ochre(`<ocrPresence found="true" hasOcr="true" />`),
+    );
+
+    const result = await fetchItemHasOcr(ITEM_UUID, { fetch: mock.fetch });
+
+    expect(result).toStrictEqual({
+      hasOcr: true,
+      error: null,
+      detailedError: null,
+    });
+
+    const body = mock.requests[0]!.body;
+    expect(body).toContain(`doc("${ITEM_UUID}")`);
+    expect(body).toContain('local-name(.) = "ocr"');
+    expect(body).toContain('local-name(.) = ("String", "string")');
+    expect(body).toContain('normalize-space(@CONTENT) ne ""');
+    expect(body).not.toContain("local:omit-supplemental(");
+  });
+
+  it("reports an item without OCR text as false", async () => {
+    const mock = ochreFixtureFetch(
+      ochre(`<ocrPresence found="true" hasOcr="false" />`),
+    );
+
+    const result = await fetchItemHasOcr(ITEM_UUID, { fetch: mock.fetch });
+
+    expect(result.hasOcr).toBe(false);
+    expect(result.error).toBeNull();
+  });
+
+  it("reports a missing item as an error rather than as having no OCR text", async () => {
+    const mock = ochreFixtureFetch(
+      ochre(`<ocrPresence found="false" hasOcr="false" />`),
+    );
+
+    const result = await fetchItemHasOcr(ITEM_UUID, { fetch: mock.fetch });
+
+    expect(result.hasOcr).toBeNull();
+    expect(result.error).not.toBeNull();
+  });
+
+  it("reports an invalid UUID without reaching the network", async () => {
+    const mock = ochreFixtureFetch("");
+
+    const result = await fetchItemHasOcr("not-a-uuid", { fetch: mock.fetch });
+
+    expect(result.hasOcr).toBeNull();
+    expect(result.error).not.toBeNull();
+    expect(mock.requests).toHaveLength(0);
   });
 });
 
