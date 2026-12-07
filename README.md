@@ -260,7 +260,7 @@ The root export includes the SDK's public TypeScript model, website component
 types, query types, property getters, and small data helpers:
 
 - `Item`, `SetItem`, `ItemLink`, `Website`, `WebElementOf`,
-  `WebElementComponentOf`, `WebBlockByLayout`, `Query`, and related types.
+  `WebElementComponentOf`, `WebBlockProperties`, `Query`, and related types.
 - `getProperty`, `getPropertyValues`, `getPropertyValue`,
   `getUniqueProperties`, `getUniquePropertyVariableLabels`,
   `isPropertyMatchingFilter`, and `getLeafPropertyValues` for reading

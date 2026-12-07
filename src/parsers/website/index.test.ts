@@ -56,6 +56,17 @@ function property(
   };
 }
 
+function booleanProperty(
+  label: string,
+  isTrue: boolean,
+): XMLSimplifiedProperty {
+  return {
+    label: { payload: label, uuid: UUID.presentation },
+    value: [{ payload: isTrue.toString(), dataType: "boolean" }],
+    property: [],
+  };
+}
+
 function documentWithDirectLinkedString() {
   return {
     content: [
@@ -348,6 +359,54 @@ function makeFetchMock(
   };
 }
 
+function parseBlock(
+  blockProperties: Array<XMLSimplifiedProperty>,
+  resource: Array<object> = [elementResource()],
+) {
+  const rawData = websiteData(
+    pageResource([
+      {
+        uuid: UUID.block,
+        publicationDateTime: PUBLICATION_DATE,
+        identification: identification("Block"),
+        properties: { property: blockProperties, simplify: "true" },
+        resource,
+      },
+    ]),
+  );
+
+  const parsedSchema = v.safeParse(XMLWebsiteDataSchema, rawData);
+  if (!parsedSchema.success) {
+    throw new Error("Website XML fixture should satisfy the schema");
+  }
+
+  const page = parseWebsite(parsedSchema.output, {
+    languages: ["eng"] as const,
+  }).items[0];
+  if (page?.type !== "page") {
+    throw new Error("Expected first Website item to be a page");
+  }
+
+  const block = page.items[0];
+  if (block?.type !== "block") {
+    throw new Error("Expected first page item to be a block");
+  }
+
+  return block;
+}
+
+function accordionSettings(block: ReturnType<typeof parseBlock>) {
+  const settings: Record<string, unknown> = {};
+  for (const [device, properties] of Object.entries(block.properties)) {
+    if (properties.layout !== "accordion") {
+      throw new Error(`Expected the ${device} layout to be an accordion`);
+    }
+    settings[device] = properties.accordion;
+  }
+
+  return settings;
+}
+
 describe("parseWebsite", () => {
   it("parses Website XML options, simplified properties, segment wrappers, and direct linked text", () => {
     const rawData = websiteData();
@@ -406,58 +465,164 @@ describe("parseWebsite", () => {
     );
   });
 
-  it("parses a stack block with its viewport overwrites and keeps every item in order", () => {
-    const rawData = websiteData(
-      pageResource([
-        {
-          uuid: UUID.block,
-          publicationDateTime: PUBLICATION_DATE,
-          identification: identification("Stacked block"),
-          properties: {
-            property: [
-              property("presentation", "block", [
-                property("layout", "stack"),
-                property("overwrite-mobile", "block", [
-                  property("layout", "vertical"),
-                ]),
-              ]),
-            ],
-            simplify: "true",
-          },
-          resource: [
-            elementResource(),
-            { ...elementResource(), uuid: UUID.secondElement },
-          ],
-        },
-      ]),
+  it("resolves a stack block for every device and keeps every item in order", () => {
+    const block = parseBlock(
+      [
+        property("presentation", "block", [
+          property("layout", "stack"),
+          property("overwrite-mobile", "block", [
+            property("layout", "vertical"),
+          ]),
+        ]),
+      ],
+      [elementResource(), { ...elementResource(), uuid: UUID.secondElement }],
     );
 
-    const parsedSchema = v.safeParse(XMLWebsiteDataSchema, rawData);
-    if (!parsedSchema.success) {
-      throw new Error("Website XML fixture should satisfy the schema");
-    }
-
-    const website = parseWebsite(parsedSchema.output, {
-      languages: ["eng"] as const,
+    expect(block.properties).toStrictEqual({
+      desktop: { layout: "stack", wrap: "nowrap", spacing: null, gap: null },
+      tablet: { layout: "stack", wrap: "nowrap", spacing: null, gap: null },
+      mobile: { layout: "vertical", wrap: "nowrap", spacing: null, gap: null },
     });
-
-    const parsedPage = website.items[0];
-    if (parsedPage?.type !== "page") {
-      throw new Error("Expected first Website item to be a page");
-    }
-
-    const block = parsedPage.items[0];
-    if (block?.type !== "block") {
-      throw new Error("Expected first page item to be a block");
-    }
-
-    expect(block.properties.default.layout).toBe("stack");
-    expect(block.properties.mobile).toStrictEqual({ layout: "vertical" });
-    expect(block.properties.tablet).toBeNull();
     expect(block.items.map((item) => item.uuid)).toStrictEqual([
       UUID.element,
       UUID.secondElement,
     ]);
+  });
+
+  it("stacks a horizontal block on mobile unless the mobile overwrite sets a layout", () => {
+    const stacked = parseBlock([
+      property("presentation", "block", [
+        property("layout", "horizontal"),
+        property("gap", "1rem"),
+        property("overwrite-tablet", "block", [property("gap", "2rem")]),
+      ]),
+    ]);
+
+    expect(stacked.properties.desktop).toMatchObject({
+      layout: "horizontal",
+      gap: "1rem",
+    });
+    expect(stacked.properties.tablet).toMatchObject({
+      layout: "horizontal",
+      gap: "2rem",
+    });
+    expect(stacked.properties.mobile).toMatchObject({
+      layout: "vertical",
+      gap: "1rem",
+    });
+
+    const horizontal = parseBlock([
+      property("presentation", "block", [
+        property("layout", "horizontal"),
+        property("overwrite-mobile", "block", [
+          property("layout", "horizontal"),
+        ]),
+      ]),
+    ]);
+
+    expect(horizontal.properties.mobile.layout).toBe("horizontal");
+  });
+
+  it("collapses an accordion only on tablet and mobile when it leaves the accordion settings unset", () => {
+    const block = parseBlock([
+      property("presentation", "block", [property("layout", "accordion")]),
+    ]);
+
+    expect(accordionSettings(block)).toStrictEqual({
+      desktop: {
+        isEnabled: false,
+        isExpandedByDefault: true,
+        isSidebarDisplayed: false,
+      },
+      tablet: {
+        isEnabled: true,
+        isExpandedByDefault: true,
+        isSidebarDisplayed: false,
+      },
+      mobile: {
+        isEnabled: true,
+        isExpandedByDefault: true,
+        isSidebarDisplayed: false,
+      },
+    });
+  });
+
+  it("applies an accordion's explicit settings on every device and shows the sidebar on smaller devices only when their overwrite asks", () => {
+    const block = parseBlock([
+      property("presentation", "block", [
+        property("layout", "accordion"),
+        booleanProperty("accordion-enabled", true),
+        booleanProperty("accordion-expanded", false),
+        booleanProperty("accordion-sidebar-displayed", true),
+        property("overwrite-tablet", "block", [
+          booleanProperty("accordion-enabled", false),
+        ]),
+        property("overwrite-mobile", "block", [
+          booleanProperty("accordion-sidebar-displayed", true),
+        ]),
+      ]),
+    ]);
+
+    expect(accordionSettings(block)).toStrictEqual({
+      desktop: {
+        isEnabled: true,
+        isExpandedByDefault: false,
+        isSidebarDisplayed: true,
+      },
+      tablet: {
+        isEnabled: false,
+        isExpandedByDefault: false,
+        isSidebarDisplayed: false,
+      },
+      mobile: {
+        isEnabled: true,
+        isExpandedByDefault: false,
+        isSidebarDisplayed: true,
+      },
+    });
+  });
+
+  it("parses accordion items when only one device uses the accordion layout", () => {
+    const block = parseBlock(
+      [
+        property("presentation", "block", [
+          property("layout", "vertical"),
+          property("overwrite-mobile", "block", [
+            property("layout", "accordion"),
+          ]),
+        ]),
+      ],
+      [
+        {
+          ...elementResource(),
+          resource: [{ ...elementResource(), uuid: UUID.secondElement }],
+        },
+      ],
+    );
+
+    expect(block.properties.desktop.layout).toBe("vertical");
+    expect(block.properties.mobile).toMatchObject({
+      layout: "accordion",
+      accordion: { isEnabled: true },
+    });
+    expect(block.items[0]?.type).toBe("accordion-item");
+  });
+
+  it("merges the tablet and mobile styles over the base styles", () => {
+    const block = parseBlock([
+      property("presentation", "block"),
+      property("presentation", "css", [
+        property("color", "red"),
+        property("padding", "1rem"),
+      ]),
+      property("presentation", "css-mobile", [property("padding", "0")]),
+    ]);
+
+    expect(block.cssStyles).toStrictEqual({
+      desktop: { color: "red", padding: "1rem" },
+      tablet: { color: "red", padding: "1rem" },
+      mobile: { color: "red", padding: "0" },
+    });
   });
 });
 

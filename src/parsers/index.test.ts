@@ -805,7 +805,7 @@ describe("string parser integration", () => {
 
     expect(parsedContent.getExactText("eng")).toBe("UChicagoNode");
     expect(parsedContent.getExactRichText("eng")).toBe(
-      '<Annotation type="text-styling" variant="label" size="lg" headingLevel="h2" cssStyles={{default: [{"label":"color","value":"var(--color-brand-700)"}], tablet: [], mobile: []}}>UChicagoNode</Annotation>',
+      '<Annotation type="text-styling" variant="label" size="lg" headingLevel="h2" cssStyles={{"color":"var(--color-brand-700)"}}>UChicagoNode</Annotation>',
     );
   });
 

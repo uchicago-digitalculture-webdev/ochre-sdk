@@ -7,6 +7,9 @@ import type {
   WebAccordionItem,
   WebBlock,
   WebBlockItem,
+  WebBlockLayout,
+  WebBlockProperties,
+  WebDevice,
   WebElementOf,
   Webpage,
   WebSidebar,
@@ -20,7 +23,6 @@ import type {
   XMLWebsiteTree,
 } from "#/xml/types.js";
 import {
-  cleanObject,
   parseLicense,
   parseRequiredContentLike,
   parseStringContent,
@@ -127,10 +129,7 @@ function parseWebBlockItems<T extends ReadonlyArray<string>>(
         break;
       }
       case "block": {
-        const block = parseWebBlock(resource, options, context);
-        if (block) {
-          items.push(block);
-        }
+        items.push(parseWebBlock(resource, options, context));
         break;
       }
     }
@@ -391,16 +390,20 @@ function parseWebAccordionItem<T extends ReadonlyArray<string>>(
   return { uuid: trigger.uuid, type: "accordion-item", trigger, items };
 }
 
-function parseBlockOverwrite<T extends ReadonlyArray<string>>(
-  overwriteReader: WebsitePresentationReader<T>,
-  isDefaultLayoutAccordion: boolean,
-): WebBlock<T>["properties"]["tablet"] {
-  if (overwriteReader.size === 0) {
-    return null;
-  }
+type BlockSettings = {
+  layout: WebBlockLayout | undefined;
+  wrap: WebBlockProperties["wrap"] | undefined;
+  spacing: string | undefined;
+  gap: string | undefined;
+  isAccordionEnabled: boolean | undefined;
+  isAccordionExpandedByDefault: boolean | undefined;
+  isAccordionSidebarDisplayed: boolean | undefined;
+};
 
-  type BlockOverwrite = NonNullable<WebBlock<T>["properties"]["tablet"]>;
-  const properties: BlockOverwrite = {
+function readBlockSettings<T extends ReadonlyArray<string>>(
+  reader: WebsitePresentationReader<T>,
+): BlockSettings {
+  const settings: BlockSettings = {
     layout: undefined,
     wrap: undefined,
     spacing: undefined,
@@ -410,24 +413,68 @@ function parseBlockOverwrite<T extends ReadonlyArray<string>>(
     isAccordionSidebarDisplayed: undefined,
   };
 
-  overwriteReader.readAll(properties, {
+  reader.readAll(settings, {
     layout: "layout",
     wrap: "wrap",
     spacing: "spacing",
     gap: "gap",
+    isAccordionEnabled: "accordion-enabled",
+    isAccordionExpandedByDefault: "accordion-expanded",
+    isAccordionSidebarDisplayed: "accordion-sidebar-displayed",
   });
 
-  if (isDefaultLayoutAccordion || properties.layout === "accordion") {
-    overwriteReader.readAll(properties, {
-      isAccordionEnabled: "accordion-enabled",
-      isAccordionExpandedByDefault: "accordion-expanded",
-      isAccordionSidebarDisplayed: "accordion-sidebar-displayed",
-    });
+  return settings;
+}
+
+/**
+Resolve what a block does on one device from its own settings and the
+device's overwrite
+
+A device takes the overwrite's value where it sets one and the block's
+otherwise. The defaults keep blocks that leave a setting unset looking the
+way they always have: a horizontal block stacks vertically on mobile, an
+accordion collapses only on tablet and mobile, and the accordion sidebar
+shows on tablet and mobile only when their own overwrite asks for it.
+*/
+function resolveBlockProperties(
+  base: BlockSettings,
+  overwrite: BlockSettings | null,
+  device: WebDevice,
+): WebBlockProperties {
+  const layout =
+    overwrite?.layout ??
+    (device === "mobile" && base.layout === "horizontal"
+      ? "vertical"
+      : (base.layout ?? "vertical"));
+
+  const shared = {
+    wrap: overwrite?.wrap ?? base.wrap ?? "nowrap",
+    spacing: overwrite?.spacing ?? base.spacing ?? null,
+    gap: overwrite?.gap ?? base.gap ?? null,
+  };
+
+  if (layout !== "accordion") {
+    return { ...shared, layout };
   }
 
-  const cleanedProperties = cleanObject(properties);
-
-  return Object.keys(cleanedProperties).length > 0 ? cleanedProperties : null;
+  return {
+    ...shared,
+    layout,
+    accordion: {
+      isEnabled:
+        overwrite?.isAccordionEnabled ??
+        base.isAccordionEnabled ??
+        device !== "desktop",
+      isExpandedByDefault:
+        overwrite?.isAccordionExpandedByDefault ??
+        base.isAccordionExpandedByDefault ??
+        true,
+      isSidebarDisplayed:
+        (device === "desktop"
+          ? base.isAccordionSidebarDisplayed
+          : overwrite?.isAccordionSidebarDisplayed) ?? false,
+    },
+  };
 }
 
 function parseAccordionAwareBlockItems<T extends ReadonlyArray<string>>(
@@ -468,10 +515,7 @@ function parseAccordionAwareBlockItems<T extends ReadonlyArray<string>>(
         break;
       }
       case "block": {
-        const block = parseWebBlock(resource, options, context);
-        if (block) {
-          blockItems.push(block);
-        }
+        blockItems.push(parseWebBlock(resource, options, context));
         break;
       }
     }
@@ -490,13 +534,35 @@ function parseWebBlock<T extends ReadonlyArray<string>>(
   blockResource: XMLWebsiteResource,
   options: ParserOptions<T>,
   context: WebsiteParseContext<T>,
-): WebBlock<T> | null {
+): WebBlock<T> {
   const blockProperties = parseSimplifiedProperties(
     blockResource.properties,
     options,
   );
 
-  const returnBlock: WebBlock<T> = {
+  const blockReader = websitePresentationReader(blockProperties).nestedByValue(
+    "presentation",
+    "block",
+  );
+  const baseSettings = readBlockSettings(blockReader);
+  const tabletSettings = readBlockSettings(
+    blockReader.nested("overwrite-tablet"),
+  );
+  const mobileSettings = readBlockSettings(
+    blockReader.nested("overwrite-mobile"),
+  );
+
+  const properties: WebBlock<T>["properties"] = {
+    desktop: resolveBlockProperties(baseSettings, null, "desktop"),
+    tablet: resolveBlockProperties(baseSettings, tabletSettings, "tablet"),
+    mobile: resolveBlockProperties(baseSettings, mobileSettings, "mobile"),
+  };
+
+  const isSupportingAccordionItems = Object.values(properties).some(
+    ({ layout }) => layout === "accordion",
+  );
+
+  return {
     uuid: blockResource.uuid,
     language: blockResource.lang ?? null,
     type: "block",
@@ -504,67 +570,15 @@ function parseWebBlock<T extends ReadonlyArray<string>>(
       blockProperties,
       parseIdentification(blockResource.identification, options),
     ),
-    items: [],
-    properties: {
-      default: { layout: "vertical", wrap: "nowrap", spacing: null, gap: null },
-      mobile: null,
-      tablet: null,
-    } as WebBlock<T>["properties"],
-    cssStyles: emptyResponsiveStyles(),
+    items: parseAccordionAwareBlockItems(
+      normalizeWebsiteResources(blockResource.resource),
+      options,
+      context,
+      isSupportingAccordionItems,
+    ),
+    properties,
+    cssStyles: parseResponsiveCssStyles(blockProperties),
   };
-
-  const blockReader = websitePresentationReader(blockProperties).nestedByValue(
-    "presentation",
-    "block",
-  );
-  if (blockReader.size > 0) {
-    blockReader.readAll(returnBlock.properties.default, {
-      layout: "layout",
-      wrap: "wrap",
-      spacing: "spacing",
-      gap: "gap",
-    });
-
-    if (returnBlock.properties.default.layout === "accordion") {
-      returnBlock.properties.default.isAccordionEnabled = true;
-      returnBlock.properties.default.isAccordionExpandedByDefault = true;
-      returnBlock.properties.default.isAccordionSidebarDisplayed = false;
-      blockReader.readAll(returnBlock.properties.default, {
-        isAccordionEnabled: "accordion-enabled",
-        isAccordionExpandedByDefault: "accordion-expanded",
-        isAccordionSidebarDisplayed: "accordion-sidebar-displayed",
-      });
-    }
-
-    const isDefaultLayoutAccordion =
-      returnBlock.properties.default.layout === "accordion";
-    returnBlock.properties.tablet = parseBlockOverwrite(
-      blockReader.nested("overwrite-tablet"),
-      isDefaultLayoutAccordion,
-    );
-    returnBlock.properties.mobile = parseBlockOverwrite(
-      blockReader.nested("overwrite-mobile"),
-      isDefaultLayoutAccordion,
-    );
-  }
-
-  const blockResources = normalizeWebsiteResources(blockResource.resource);
-
-  const isSupportingAccordionItems =
-    returnBlock.properties.default.layout === "accordion" ||
-    returnBlock.properties.tablet?.layout === "accordion" ||
-    returnBlock.properties.mobile?.layout === "accordion";
-
-  returnBlock.items = parseAccordionAwareBlockItems(
-    blockResources,
-    options,
-    context,
-    isSupportingAccordionItems,
-  );
-
-  returnBlock.cssStyles = parseResponsiveCssStyles(blockProperties);
-
-  return returnBlock;
 }
 
 function parseOakWebsite<T extends ReadonlyArray<string>>(

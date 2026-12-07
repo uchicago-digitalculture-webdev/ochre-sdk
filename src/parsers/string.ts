@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import type { MultilingualStringText } from "#/parsers/multilingual.js";
+import type { CssStyles } from "#/types/website.js";
 import type {
   XMLContent,
   XMLLink,
@@ -44,15 +45,13 @@ type XMLRichTextLink =
 
 type XMLRichTextItem = NonNullable<XMLString["string"]>[number];
 
-type CssStyle = { label: string; value: string };
-
 type AnnotationMetadata = {
   linkVariant: "hover-card" | "item-page" | "entry-page" | null;
   textStyling: {
     variant: string;
     size: string;
     headingLevel: string | null;
-    cssStyles: Array<CssStyle>;
+    cssStyles: CssStyles;
   } | null;
 };
 
@@ -474,7 +473,7 @@ function parseTextStyling(
   let variant = "block";
   let size = "md";
   let headingLevel: string | null = null;
-  const cssStyles: Array<CssStyle> = [];
+  const cssStyles: CssStyles = {};
   const textStylingProperties = textAnnotationProperty.property ?? [];
 
   for (const textStylingProperty of textStylingProperties) {
@@ -503,10 +502,8 @@ function parseTextStyling(
       continue;
     }
 
-    cssStyles.push({
-      label: parseContentLikeForLanguage(textStylingProperty.label, options),
-      value: parsePropertyValueText(textStylingProperty, options),
-    });
+    cssStyles[parseContentLikeForLanguage(textStylingProperty.label, options)] =
+      parsePropertyValueText(textStylingProperty, options);
   }
 
   return { variant, size, headingLevel, cssStyles };
@@ -809,8 +806,8 @@ function wrapWithTextStyling(
     "headingLevel",
     textStyling.headingLevel ?? undefined,
   )}${
-    textStyling.cssStyles.length > 0
-      ? ` cssStyles={{default: ${JSON.stringify(textStyling.cssStyles)}, tablet: [], mobile: []}}`
+    Object.keys(textStyling.cssStyles).length > 0
+      ? ` cssStyles={${JSON.stringify(textStyling.cssStyles)}}`
       : ""
   }>${content}</Annotation>`;
 }

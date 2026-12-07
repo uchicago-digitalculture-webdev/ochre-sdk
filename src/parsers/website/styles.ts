@@ -1,7 +1,7 @@
 import type { LanguageCodes, SimplifiedProperty } from "#/types/index.js";
 import type {
+  CssStyles,
   ResponsiveStyles,
-  Style,
   StylesheetItem,
 } from "#/types/website.js";
 import type { XMLWebsiteStyle } from "#/xml/types.js";
@@ -20,23 +20,23 @@ The CSS declarations a presentation variant carries
 
 @param properties - Array of properties to parse
 @param cssVariant - CSS variant to parse
-@returns Array of CSS styles
+@returns The CSS declarations keyed by property name
 */
 function parseCssStylesFromProperties<T extends ReadonlyArray<string>>(
   properties: ReadonlyArray<SimplifiedProperty<T>>,
-  cssVariant?: string,
-): Array<Style> {
+  cssVariant?: "tablet" | "mobile",
+): CssStyles {
   const cssProperties =
     getProperty(properties, {
       label: "presentation",
       valueContent: cssVariant != null ? `css-${cssVariant}` : "css",
     })?.properties ?? [];
 
-  const styles: Array<Style> = [];
+  const styles: CssStyles = {};
   for (const property of cssProperties) {
     const value = property.values[0]?.content.toString();
     if (value != null) {
-      styles.push({ label: property.variable.label, value });
+      styles[property.variable.label] = value;
     }
   }
 
@@ -44,18 +44,29 @@ function parseCssStylesFromProperties<T extends ReadonlyArray<string>>(
 }
 
 /**
-The CSS declarations for every viewport a resource defines
+The CSS declarations for every device a resource defines
+
+Desktop takes the base declarations, and tablet and mobile take them with
+their own overrides merged over.
 @param properties - Array of properties to parse
-@returns The styles per viewport
+@returns The styles per device
 @internal
 */
 export function parseResponsiveCssStyles<T extends ReadonlyArray<string>>(
   properties: ReadonlyArray<SimplifiedProperty<T>>,
 ): ResponsiveStyles {
+  const desktop = parseCssStylesFromProperties(properties);
+
   return {
-    default: parseCssStylesFromProperties(properties),
-    tablet: parseCssStylesFromProperties(properties, "tablet"),
-    mobile: parseCssStylesFromProperties(properties, "mobile"),
+    desktop,
+    tablet: {
+      ...desktop,
+      ...parseCssStylesFromProperties(properties, "tablet"),
+    },
+    mobile: {
+      ...desktop,
+      ...parseCssStylesFromProperties(properties, "mobile"),
+    },
   };
 }
 
@@ -65,14 +76,14 @@ An empty set of responsive styles, for resources that define none
 @internal
 */
 export function emptyResponsiveStyles(): ResponsiveStyles {
-  return { default: [], tablet: [], mobile: [] };
+  return { desktop: {}, tablet: {}, mobile: {} };
 }
 
 /**
 The stylesheet a website attaches to a property variable or value
 
-OCHRE has no viewport dimension on stylesheet entries, so these only ever
-carry default styles, unlike the per-element styles above.
+OCHRE has no device dimension on stylesheet entries, so each one is a single
+set of declarations, unlike the per-element styles above.
 @param styles - The raw stylesheet entries
 @returns The parsed stylesheet items
 @internal
@@ -83,7 +94,7 @@ export function parseStylesheets<T extends LanguageCodes>(
   const parsedStyles: Array<StylesheetItem<T>> = [];
 
   for (const style of styles) {
-    const defaultStyles: Array<Style> = [];
+    const declarations: CssStyles = {};
 
     for (const [label, value] of Object.entries(style)) {
       if (STYLESHEET_NON_STYLE_KEYS.has(label)) {
@@ -92,14 +103,9 @@ export function parseStylesheets<T extends LanguageCodes>(
 
       const valueString = value?.toString();
       if (valueString != null) {
-        defaultStyles.push({ label, value: valueString });
+        declarations[label] = valueString;
       }
     }
-
-    const stylesByViewport: StylesheetItem["styles"] = {
-      ...emptyResponsiveStyles(),
-      default: defaultStyles,
-    };
 
     if (style.category === "propertyValue" || style.valueUuid != null) {
       if (style.valueUuid == null) {
@@ -115,7 +121,7 @@ export function parseStylesheets<T extends LanguageCodes>(
         variableUuid: style.variableUuid,
         label: null,
         icon: style.lucideIcon ?? null,
-        styles: stylesByViewport,
+        styles: declarations,
       });
       continue;
     }
@@ -124,7 +130,7 @@ export function parseStylesheets<T extends LanguageCodes>(
       uuid: style.variableUuid,
       category: "propertyVariable",
       icon: style.lucideIcon ?? null,
-      styles: stylesByViewport,
+      styles: declarations,
     });
   }
 

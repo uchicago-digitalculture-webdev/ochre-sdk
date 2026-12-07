@@ -87,13 +87,21 @@ export type WebOptions<T extends LanguageCodes = LanguageCodes> = {
 };
 
 /**
-The style overrides for each viewport a website presentation targets
+A device a website presentation targets: desktop from 1024px, tablet from
+640px, and mobile below that
 */
-export type ResponsiveStyles = {
-  default: Array<Style>;
-  tablet: Array<Style>;
-  mobile: Array<Style>;
-};
+export type WebDevice = "desktop" | "tablet" | "mobile";
+
+/**
+CSS declarations keyed by property name, ready to pass as an inline style
+*/
+export type CssStyles = Record<string, string>;
+
+/**
+The CSS declarations for each device, with the tablet and mobile overrides
+already merged over the base styles
+*/
+export type ResponsiveStyles = Record<WebDevice, CssStyles>;
 
 /**
 Whether an item page section and its header are shown
@@ -152,7 +160,7 @@ export type StylesheetItem<T extends LanguageCodes = LanguageCodes> =
       uuid: string;
       category: "propertyVariable";
       icon: string | null;
-      styles: ResponsiveStyles;
+      styles: CssStyles;
     }
   | {
       uuid: string;
@@ -160,7 +168,7 @@ export type StylesheetItem<T extends LanguageCodes = LanguageCodes> =
       variableUuid: string;
       label: MultilingualString<T> | null;
       icon: string | null;
-      styles: ResponsiveStyles;
+      styles: CssStyles;
     };
 
 export type WebsitePropertyQueryNode<T extends LanguageCodes = LanguageCodes> =
@@ -646,45 +654,45 @@ export type WebAccordionItem<T extends LanguageCodes = LanguageCodes> = {
 };
 
 /**
-Represents a block of vertical or horizontal content alignment
+How a block arranges its items on one device
 */
-export type WebBlock<
-  T extends LanguageCodes = LanguageCodes,
-  U extends WebBlockLayout = WebBlockLayout,
-> = {
+export type WebBlockProperties = {
+  wrap: "nowrap" | "wrap" | "wrap-reverse";
+  /**
+  valid `gridTemplateColumns` or `gridTemplateRows` CSS property value
+  */
+  spacing: string | null;
+  /**
+  `gap` CSS property value
+  */
+  gap: string | null;
+} & (
+  | { layout: Exclude<WebBlockLayout, "accordion"> }
+  | {
+      layout: "accordion";
+      accordion: {
+        isEnabled: boolean;
+        isExpandedByDefault: boolean;
+        isSidebarDisplayed: boolean;
+      };
+    }
+);
+
+/**
+Represents a block of vertical or horizontal content alignment
+
+`items` holds accordion items only when the block uses the accordion layout
+on at least one device.
+*/
+export type WebBlock<T extends LanguageCodes = LanguageCodes> = {
   uuid: string;
   language: string | null;
   type: "block";
   title: WebTitle<T>;
-  items: U extends "accordion"
-    ? Array<WebAccordionItem<T> | WebBlockItem<T>>
-    : Array<WebBlockItem<T>>;
-  properties: {
-    default: {
-      layout: U;
-      wrap: "nowrap" | "wrap" | "wrap-reverse";
-      /**
-      valid `gridTemplateColumns` or `gridTemplateRows` CSS property value
-      */
-      spacing: string | null;
-      /**
-      `gap` CSS property value
-      */
-      gap: string | null;
-      isAccordionEnabled: U extends "accordion" ? boolean : never;
-      isAccordionExpandedByDefault: U extends "accordion" ? boolean : never;
-      isAccordionSidebarDisplayed: U extends "accordion" ? boolean : never;
-    };
-    tablet: Partial<WebBlock<T>["properties"]["default"]> | null;
-    mobile: Partial<WebBlock<T>["properties"]["default"]> | null;
-  };
+  items: Array<WebAccordionItem<T> | WebBlockItem<T>>;
+  properties: Record<WebDevice, WebBlockProperties>;
   cssStyles: ResponsiveStyles;
 };
-
-export type WebBlockByLayout<
-  U extends WebBlockLayout = WebBlockLayout,
-  T extends LanguageCodes = LanguageCodes,
-> = WebBlock<T, U>;
 
 export type WebsiteMetadata<T extends LanguageCodes = LanguageCodes> = {
   uuid: string;
@@ -703,9 +711,6 @@ export type ProtectedWebsite<T extends LanguageCodes = LanguageCodes> = {
   identification: Identification<T>;
   properties: { privacy: "password" | "credentials-ochre" };
 };
-
-export type AccordionWebBlock<T extends LanguageCodes = LanguageCodes> =
-  WebBlock<T, "accordion">;
 
 /**
 Represents a stylesheet item with its UUID and category
