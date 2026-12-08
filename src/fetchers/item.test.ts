@@ -32,11 +32,13 @@ import type {
   XMLPropertyValue,
   XMLPropertyVariable,
   XMLResource,
+  XMLScriptUnit,
   XMLSet,
   XMLSpatialUnit,
   XMLString,
   XMLText,
   XMLTree,
+  XMLUnitItem,
 } from "#/xml/types.js";
 import { XML_PARSER_OPTIONS } from "#/constants.js";
 import { fetchItem } from "#/fetchers/item.js";
@@ -133,6 +135,17 @@ const SET_UUIDS: ReadonlyArray<string> = [
   "7ccec23f-d351-4f01-b1bf-ac23695fc691",
 ];
 
+const DICTIONARY_UNIT_UUIDS: ReadonlyArray<string> = [
+  "87810e9b-91b7-4e06-b786-75659a2ea7a9",
+  "b7e47ba1-a470-46f9-82ee-eed2737853fe",
+  "ddf343ed-2e1f-42f7-aea1-35eaeb369ad2",
+];
+const SCRIPT_UNIT_UUIDS: ReadonlyArray<string> = [
+  "17d1e1c3-0e75-4276-a061-04d635803950",
+  "9b02a2d5-bac1-b392-c17e-601aedd6bc2a",
+  "549baa32-8e11-5275-b50d-1b694df26aa9",
+];
+
 type CategoryFixture = { category: ItemCategory; uuids: ReadonlyArray<string> };
 
 type XMLTopLevelItem =
@@ -146,7 +159,9 @@ type XMLTopLevelItem =
   | XMLPropertyValue
   | XMLResource
   | XMLText
-  | XMLSet;
+  | XMLSet
+  | XMLUnitItem
+  | XMLScriptUnit;
 
 type TopLevelItemForTest = Item<
   ItemCategory,
@@ -207,6 +222,8 @@ const CATEGORY_FIXTURES = [
   { category: "propertyValue", uuids: PROPERTY_VALUE_UUIDS },
   { category: "resource", uuids: RESOURCE_UUIDS },
   { category: "set", uuids: SET_UUIDS },
+  { category: "dictionaryUnit", uuids: DICTIONARY_UNIT_UUIDS },
+  { category: "scriptUnit", uuids: SCRIPT_UNIT_UUIDS },
 ] as const satisfies ReadonlyArray<CategoryFixture>;
 
 const TEST_PROJECT_UUID = "0c0aae37-7246-495b-9547-e25dbf5b99a3";
@@ -881,7 +898,11 @@ function expectSetItemMatchesRaw(
     case "person":
     case "propertyVariable":
     case "propertyValue":
-    case "text": {
+    case "text":
+    case "dictionaryUnit":
+    case "discourseUnit":
+    case "epigraphicUnit":
+    case "scriptUnit": {
       break;
     }
   }
@@ -1216,6 +1237,43 @@ function expectCategorySpecificFields(
       expectSetFieldsMatchRaw(rawItem, parsedItem);
       break;
     }
+    case "dictionaryUnit":
+    case "discourseUnit":
+    case "epigraphicUnit": {
+      expectCommonLinkedStructures(rawItem, parsedItem);
+      break;
+    }
+    case "scriptUnit": {
+      expectScriptUnitFieldsMatchRaw(rawItem, parsedItem);
+      break;
+    }
+  }
+}
+
+function expectScriptUnitFieldsMatchRaw(
+  rawItem: XMLTopLevelItem,
+  parsedItem: TopLevelItemForTest,
+): void {
+  const rawScriptUnit = rawItem as XMLScriptUnit;
+  expectCommonLinkedStructures(rawScriptUnit, parsedItem);
+  if (parsedItem.category !== "scriptUnit") {
+    throw new Error("Parsed script unit is missing script unit fields");
+  }
+
+  const rawAllographs = rawScriptUnit.allographs?.allograph ?? [];
+  expect(parsedItem.allographs).toHaveLength(rawAllographs.length);
+  for (const [index, rawAllograph] of rawAllographs.entries()) {
+    const parsedAllograph = parsedItem.allographs[index];
+    expect(parsedAllograph?.font?.name ?? null).toBe(
+      rawAllograph.identification?.fontURI ?? null,
+    );
+    expect(parsedAllograph?.notes).toHaveLength(
+      rawAllograph.notes?.note.length ?? 0,
+    );
+    const rawStrokes = rawAllograph.svg?.polyline ?? [];
+    expect(parsedAllograph?.strokes.length).toBeLessThanOrEqual(
+      rawStrokes.length,
+    );
   }
 }
 

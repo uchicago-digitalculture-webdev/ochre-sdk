@@ -7,6 +7,7 @@ import type {
   SetItemsSort,
 } from "#/types/index.js";
 import type { XMLSetItems } from "#/xml/types.js";
+import { ITEM_CATEGORY_ALIASES } from "#/categories.js";
 import { requestOchre } from "#/fetchers/request.js";
 import { parseSetItems } from "#/parsers/index.js";
 import {
@@ -14,16 +15,13 @@ import {
   resolveContentLanguages,
 } from "#/parsers/languages.js";
 import { compileContainerItemsQuery } from "#/query.js";
+import { readArrayProperty } from "#/reflection.js";
 import { XMLSetItemsData as XMLSetItemsDataSchema } from "#/xml/schemas.js";
 import { getContentLanguage, stringLiteral } from "#/xquery.js";
 
 type SortWithDirection = Exclude<SetItemsSort, { target: "none" }>;
 type PropertyValueSort = Extract<SetItemsSort, { target: "propertyValue" }>;
 type PropertyValueSortDataType = PropertyValueSort["dataType"];
-
-function hasArray<T>(items: Array<T> | undefined): boolean {
-  return items != null && items.length > 0;
-}
 
 /**
 Whether a container payload carries any item of a category
@@ -36,41 +34,14 @@ export function hasItemsCategory(
   items: XMLSetItems,
   category: ItemCategory,
 ): boolean {
-  switch (category) {
-    case "tree": {
-      return hasArray(items.tree);
-    }
-    case "bibliography": {
-      return hasArray(items.bibliography);
-    }
-    case "concept": {
-      return hasArray(items.concept);
-    }
-    case "spatialUnit": {
-      return hasArray(items.spatialUnit);
-    }
-    case "period": {
-      return hasArray(items.period);
-    }
-    case "person": {
-      return hasArray(items.person);
-    }
-    case "propertyVariable": {
-      return hasArray(items.propertyVariable) || hasArray(items.variable);
-    }
-    case "propertyValue": {
-      return hasArray(items.propertyValue) || hasArray(items.value);
-    }
-    case "resource": {
-      return hasArray(items.resource);
-    }
-    case "text": {
-      return hasArray(items.text);
-    }
-    case "set": {
-      return hasArray(items.set);
+  const aliases = ITEM_CATEGORY_ALIASES[category];
+  for (const alias of aliases) {
+    if (readArrayProperty(items, alias).length > 0) {
+      return true;
     }
   }
+
+  return false;
 }
 
 function mapSortDirectionToXQuery(

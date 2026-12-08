@@ -11,11 +11,25 @@ export type XMLItemCategory =
   | "value"
   | "text"
   | "resource"
-  | "set";
+  | "set"
+  | "dictionaryUnit"
+  | "discourseUnit"
+  | "epigraphicUnit"
+  | "scriptUnit";
+
+export type XMLUnitItemCategory = Extract<
+  XMLItemCategory,
+  "dictionaryUnit" | "discourseUnit" | "epigraphicUnit" | "scriptUnit"
+>;
 
 export type XMLRecursiveItemCategory = Exclude<
   XMLItemCategory,
-  "tree" | "person" | "propertyVariable" | "propertyValue" | "set"
+  | "tree"
+  | "person"
+  | "propertyVariable"
+  | "propertyValue"
+  | "set"
+  | XMLUnitItemCategory
 >;
 
 /**
@@ -419,7 +433,51 @@ export type XMLLinkedText = XMLLinkedBaseItem & {
   coordinates?: XMLCoordinates;
 };
 
-export type XMLDictionaryUnit = XMLLinkedBaseItem;
+export type XMLLinkedDictionaryUnit = XMLLinkedBaseItem;
+
+export type XMLLinkedDiscourseUnit = XMLLinkedBaseItem;
+
+export type XMLLinkedEpigraphicUnit = XMLLinkedBaseItem;
+
+export type XMLLinkedScriptUnit = XMLLinkedBaseItem & {
+  reading?: Array<{ uuid?: string; type?: string; payload?: string }>;
+};
+
+export type XMLUnitItem = XMLBaseItem & {
+  image?: XMLImage;
+  coordinates?: XMLCoordinates;
+  periods?: { period: Array<XMLPeriod> };
+  links?: XMLLink;
+  reverseLinks?: XMLLink | XMLDataItem | Array<XMLLink | XMLDataItem>;
+  notes?: { note: Array<XMLNote> };
+  properties?: { property: Array<XMLProperty> };
+  bibliographies?: { bibliography: Array<XMLBibliography> };
+};
+
+export type XMLDictionaryUnit = XMLUnitItem;
+
+export type XMLDiscourseUnit = XMLUnitItem;
+
+export type XMLEpigraphicUnit = XMLUnitItem;
+
+export type XMLAllographStroke = {
+  points?: string;
+  stroke?: string;
+  "stroke-width"?: string;
+};
+
+export type XMLAllograph = {
+  identification?: Partial<XMLIdentification> & {
+    fontURI?: string;
+    fontIndex_decimal?: string;
+  };
+  notes?: { note: Array<XMLNote> };
+  svg?: { polyline?: Array<XMLAllographStroke> };
+};
+
+export type XMLScriptUnit = XMLUnitItem & {
+  allographs?: { allograph: Array<XMLAllograph> };
+};
 
 export type XMLInterpretation = {
   interpretationNo: number;
@@ -590,6 +648,10 @@ export type XMLHeading = {
   | { resource?: Array<XMLResource | { resource: Array<XMLResource> }> }
   | { text?: Array<XMLText> }
   | { set?: Array<XMLSet> }
+  | { dictionaryUnit?: Array<XMLDictionaryUnit> }
+  | { discourseUnit?: Array<XMLDiscourseUnit> }
+  | { epigraphicUnit?: Array<XMLEpigraphicUnit> }
+  | { scriptUnit?: Array<XMLScriptUnit> }
 );
 
 export type XMLTree = XMLBaseItem & {
@@ -612,6 +674,10 @@ export type XMLTree = XMLBaseItem & {
     resource: Array<XMLResource | { resource: Array<XMLResource> }>;
     text: Array<XMLText>;
     set: Array<XMLSet>;
+    dictionaryUnit: Array<XMLDictionaryUnit>;
+    discourseUnit: Array<XMLDiscourseUnit>;
+    epigraphicUnit: Array<XMLEpigraphicUnit>;
+    scriptUnit: Array<XMLScriptUnit>;
   }>;
 };
 
@@ -734,6 +800,10 @@ export type XMLSet = XMLBaseItem & {
     resource?: Array<XMLResource | { resource: Array<XMLResource> }>;
     text?: Array<XMLText>;
     set?: Array<XMLSet>;
+    dictionaryUnit?: Array<XMLDictionaryUnit>;
+    discourseUnit?: Array<XMLDiscourseUnit>;
+    epigraphicUnit?: Array<XMLEpigraphicUnit>;
+    scriptUnit?: Array<XMLScriptUnit>;
   };
 };
 
@@ -751,7 +821,10 @@ export type XMLLink = {
   resource?: Array<XMLLinkedResource>;
   text?: Array<XMLLinkedText>;
   set?: Array<XMLLinkedSet>;
-  dictionaryUnit?: Array<XMLDictionaryUnit>;
+  dictionaryUnit?: Array<XMLLinkedDictionaryUnit>;
+  discourseUnit?: Array<XMLLinkedDiscourseUnit>;
+  epigraphicUnit?: Array<XMLLinkedEpigraphicUnit>;
+  scriptUnit?: Array<XMLLinkedScriptUnit>;
 };
 
 export type XMLDataItem =
@@ -767,7 +840,11 @@ export type XMLDataItem =
   | { value: Array<XMLPropertyValue> }
   | { resource: Array<XMLResource> }
   | { text: Array<XMLText> }
-  | { set: Array<XMLSet> };
+  | { set: Array<XMLSet> }
+  | { dictionaryUnit: Array<XMLDictionaryUnit> }
+  | { discourseUnit: Array<XMLDiscourseUnit> }
+  | { epigraphicUnit: Array<XMLEpigraphicUnit> }
+  | { scriptUnit: Array<XMLScriptUnit> };
 
 export type XMLItemLinks = Partial<{
   payload: string;
@@ -784,6 +861,10 @@ export type XMLItemLinks = Partial<{
   resource: Array<XMLResource>;
   text: Array<XMLText>;
   set: Array<XMLSet>;
+  dictionaryUnit: Array<XMLDictionaryUnit>;
+  discourseUnit: Array<XMLDiscourseUnit>;
+  epigraphicUnit: Array<XMLEpigraphicUnit>;
+  scriptUnit: Array<XMLScriptUnit>;
 }>;
 
 export type XMLItemLinksData = {
@@ -811,23 +892,7 @@ export type XMLGallery = {
 
 export type XMLGalleryData = { result: { ochre: { gallery: XMLGallery } } };
 
-export type XMLTreeIndexElementName =
-  | "bibliography"
-  | "concept"
-  | "spatialUnit"
-  | "period"
-  | "person"
-  | "propertyVariable"
-  | "variable"
-  | "propertyValue"
-  | "value"
-  | "resource"
-  | "text"
-  | "set"
-  | "dictionaryUnit"
-  | "discourseUnit"
-  | "epigraphicUnit"
-  | "scriptUnit";
+export type XMLTreeIndexElementName = Exclude<XMLItemCategory, "tree">;
 
 export type XMLTreeIndexEntry =
   | {

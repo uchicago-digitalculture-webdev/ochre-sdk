@@ -52,6 +52,10 @@ const ITEM_CATEGORIES = [
   "resource",
   "text",
   "set",
+  "dictionaryUnit",
+  "discourseUnit",
+  "epigraphicUnit",
+  "scriptUnit",
 ] as const;
 
 const XMLItemCategory = v.picklist(ITEM_CATEGORIES);
@@ -1011,9 +1015,50 @@ const XMLLinkedText = v.object(
   "XMLLinkedText: Shape error",
 );
 
-const XMLDictionaryUnit = v.object(
+const XMLLinkedDictionaryUnit = v.object(
   { ...XMLLinkedBaseItem.entries },
-  "XMLDictionaryUnit: Shape error",
+  "XMLLinkedDictionaryUnit: Shape error",
+);
+
+const XMLLinkedDiscourseUnit = v.object(
+  { ...XMLLinkedBaseItem.entries },
+  "XMLLinkedDiscourseUnit: Shape error",
+);
+
+const XMLLinkedEpigraphicUnit = v.object(
+  { ...XMLLinkedBaseItem.entries },
+  "XMLLinkedEpigraphicUnit: Shape error",
+);
+
+const XMLLinkedScriptUnit = v.object(
+  {
+    ...XMLLinkedBaseItem.entries,
+    reading: v.optional(
+      v.array(
+        v.object(
+          {
+            uuid: v.optional(
+              v.string(
+                "XMLLinkedScriptUnit: reading uuid is string and optional",
+              ),
+            ),
+            type: v.optional(
+              v.string(
+                "XMLLinkedScriptUnit: reading type is string and optional",
+              ),
+            ),
+            payload: v.optional(
+              v.string(
+                "XMLLinkedScriptUnit: reading payload is string and optional",
+              ),
+            ),
+          },
+          "XMLLinkedScriptUnit: reading shape error",
+        ),
+      ),
+    ),
+  },
+  "XMLLinkedScriptUnit: Shape error",
 );
 
 const XMLLinkedBibliography = v.object(
@@ -1235,6 +1280,45 @@ const XMLHeading = v.intersect([
         ),
       }),
     ),
+    v.optional(
+      v.object({
+        dictionaryUnit: v.array(
+          v.lazy(
+            (): v.GenericSchema<unknown, XML.XMLDictionaryUnit> =>
+              XMLDictionaryUnit,
+          ),
+        ),
+      }),
+    ),
+    v.optional(
+      v.object({
+        discourseUnit: v.array(
+          v.lazy(
+            (): v.GenericSchema<unknown, XML.XMLDiscourseUnit> =>
+              XMLDiscourseUnit,
+          ),
+        ),
+      }),
+    ),
+    v.optional(
+      v.object({
+        epigraphicUnit: v.array(
+          v.lazy(
+            (): v.GenericSchema<unknown, XML.XMLEpigraphicUnit> =>
+              XMLEpigraphicUnit,
+          ),
+        ),
+      }),
+    ),
+    v.optional(
+      v.object({
+        scriptUnit: v.array(
+          v.lazy(
+            (): v.GenericSchema<unknown, XML.XMLScriptUnit> => XMLScriptUnit,
+          ),
+        ),
+      }),
+    ),
     // A heading that carries no items at all: last so a heading that does
     // carry them matches its own branch first.
     v.object({}),
@@ -1364,6 +1448,37 @@ const XMLTree = v.object(
         ),
         set: v.optional(
           v.array(v.lazy((): v.GenericSchema<unknown, XML.XMLSet> => XMLSet)),
+        ),
+        dictionaryUnit: v.optional(
+          v.array(
+            v.lazy(
+              (): v.GenericSchema<unknown, XML.XMLDictionaryUnit> =>
+                XMLDictionaryUnit,
+            ),
+          ),
+        ),
+        discourseUnit: v.optional(
+          v.array(
+            v.lazy(
+              (): v.GenericSchema<unknown, XML.XMLDiscourseUnit> =>
+                XMLDiscourseUnit,
+            ),
+          ),
+        ),
+        epigraphicUnit: v.optional(
+          v.array(
+            v.lazy(
+              (): v.GenericSchema<unknown, XML.XMLEpigraphicUnit> =>
+                XMLEpigraphicUnit,
+            ),
+          ),
+        ),
+        scriptUnit: v.optional(
+          v.array(
+            v.lazy(
+              (): v.GenericSchema<unknown, XML.XMLScriptUnit> => XMLScriptUnit,
+            ),
+          ),
         ),
       }),
     ),
@@ -1510,6 +1625,37 @@ const XMLSet = v.object(
         ),
         set: v.optional(
           v.array(v.lazy((): v.GenericSchema<unknown, XML.XMLSet> => XMLSet)),
+        ),
+        dictionaryUnit: v.optional(
+          v.array(
+            v.lazy(
+              (): v.GenericSchema<unknown, XML.XMLDictionaryUnit> =>
+                XMLDictionaryUnit,
+            ),
+          ),
+        ),
+        discourseUnit: v.optional(
+          v.array(
+            v.lazy(
+              (): v.GenericSchema<unknown, XML.XMLDiscourseUnit> =>
+                XMLDiscourseUnit,
+            ),
+          ),
+        ),
+        epigraphicUnit: v.optional(
+          v.array(
+            v.lazy(
+              (): v.GenericSchema<unknown, XML.XMLEpigraphicUnit> =>
+                XMLEpigraphicUnit,
+            ),
+          ),
+        ),
+        scriptUnit: v.optional(
+          v.array(
+            v.lazy(
+              (): v.GenericSchema<unknown, XML.XMLScriptUnit> => XMLScriptUnit,
+            ),
+          ),
         ),
       }),
     ),
@@ -2152,6 +2298,92 @@ const XMLText = v.object(
   "XMLText: Shape error",
 );
 
+const XMLUnitItemEntries = {
+  ...XMLBaseItem.entries,
+  image: v.optional(XMLImage),
+  coordinates: v.optional(XMLCoordinates),
+  periods: v.optional(v.object({ period: v.array(XMLPeriod) })),
+  links: v.optional(
+    v.lazy((): v.GenericSchema<unknown, XML.XMLLink> => XMLLink),
+  ),
+  reverseLinks: v.optional(
+    v.union([
+      v.lazy((): v.GenericSchema<unknown, XML.XMLLink> => XMLLink),
+      v.lazy((): v.GenericSchema<unknown, XML.XMLDataItem> => XMLDataItem),
+      v.array(
+        v.union([
+          v.lazy((): v.GenericSchema<unknown, XML.XMLLink> => XMLLink),
+          v.lazy((): v.GenericSchema<unknown, XML.XMLDataItem> => XMLDataItem),
+        ]),
+      ),
+    ]),
+  ),
+  notes: v.optional(v.object({ note: v.array(XMLNote) })),
+  properties: v.optional(v.object({ property: v.array(XMLProperty) })),
+  bibliographies: v.optional(
+    v.object({ bibliography: v.array(XMLBibliography) }),
+  ),
+};
+
+const XMLDictionaryUnit = v.object(
+  XMLUnitItemEntries,
+  "XMLDictionaryUnit: Shape error",
+);
+
+const XMLDiscourseUnit = v.object(
+  XMLUnitItemEntries,
+  "XMLDiscourseUnit: Shape error",
+);
+
+const XMLEpigraphicUnit = v.object(
+  XMLUnitItemEntries,
+  "XMLEpigraphicUnit: Shape error",
+);
+
+const XMLAllographStroke = v.object(
+  {
+    points: v.optional(
+      v.string("XMLAllographStroke: points is string and optional"),
+    ),
+    stroke: v.optional(
+      v.string("XMLAllographStroke: stroke is string and optional"),
+    ),
+    "stroke-width": v.optional(
+      v.string("XMLAllographStroke: stroke-width is string and optional"),
+    ),
+  },
+  "XMLAllographStroke: Shape error",
+);
+
+const XMLAllograph = v.object(
+  {
+    identification: v.optional(
+      v.object({
+        ...v.partial(XMLIdentification).entries,
+        fontURI: v.optional(
+          v.string("XMLAllograph: fontURI is string and optional"),
+        ),
+        fontIndex_decimal: v.optional(
+          v.string("XMLAllograph: fontIndex_decimal is string and optional"),
+        ),
+      }),
+    ),
+    notes: v.optional(v.object({ note: v.array(XMLNote) })),
+    svg: v.optional(
+      v.object({ polyline: v.optional(v.array(XMLAllographStroke)) }),
+    ),
+  },
+  "XMLAllograph: Shape error",
+);
+
+const XMLScriptUnit = v.object(
+  {
+    ...XMLUnitItemEntries,
+    allographs: v.optional(v.object({ allograph: v.array(XMLAllograph) })),
+  },
+  "XMLScriptUnit: Shape error",
+);
+
 export const XMLLink: v.GenericSchema<unknown, XML.XMLLink> = v.pipe(
   v.object(
     {
@@ -2168,7 +2400,10 @@ export const XMLLink: v.GenericSchema<unknown, XML.XMLLink> = v.pipe(
       resource: v.optional(v.array(XMLLinkedResource)),
       text: v.optional(v.array(XMLLinkedText)),
       set: v.optional(v.array(XMLLinkedSet)),
-      dictionaryUnit: v.optional(v.array(XMLDictionaryUnit)),
+      dictionaryUnit: v.optional(v.array(XMLLinkedDictionaryUnit)),
+      discourseUnit: v.optional(v.array(XMLLinkedDiscourseUnit)),
+      epigraphicUnit: v.optional(v.array(XMLLinkedEpigraphicUnit)),
+      scriptUnit: v.optional(v.array(XMLLinkedScriptUnit)),
     },
     "XMLLink: Shape error",
   ),
@@ -2557,6 +2792,22 @@ export const XMLDataItem: v.GenericSchema<unknown, XML.XMLDataItem> = v.union(
       "XMLDataItem: text is array of XMLText",
     ),
     v.object({ set: v.array(XMLSet) }, "XMLDataItem: set is array of XMLSet"),
+    v.object(
+      { dictionaryUnit: v.array(XMLDictionaryUnit) },
+      "XMLDataItem: dictionaryUnit is array of XMLDictionaryUnit",
+    ),
+    v.object(
+      { discourseUnit: v.array(XMLDiscourseUnit) },
+      "XMLDataItem: discourseUnit is array of XMLDiscourseUnit",
+    ),
+    v.object(
+      { epigraphicUnit: v.array(XMLEpigraphicUnit) },
+      "XMLDataItem: epigraphicUnit is array of XMLEpigraphicUnit",
+    ),
+    v.object(
+      { scriptUnit: v.array(XMLScriptUnit) },
+      "XMLDataItem: scriptUnit is array of XMLScriptUnit",
+    ),
   ],
   "XMLDataItem: Shape error",
 );
@@ -2688,6 +2939,30 @@ const XMLItemLinks = v.object(
       v.array(XMLText, "XMLItemLinks: text is array of XMLText"),
     ),
     set: v.optional(v.array(XMLSet, "XMLItemLinks: set is array of XMLSet")),
+    dictionaryUnit: v.optional(
+      v.array(
+        XMLDictionaryUnit,
+        "XMLItemLinks: dictionaryUnit is array of XMLDictionaryUnit",
+      ),
+    ),
+    discourseUnit: v.optional(
+      v.array(
+        XMLDiscourseUnit,
+        "XMLItemLinks: discourseUnit is array of XMLDiscourseUnit",
+      ),
+    ),
+    epigraphicUnit: v.optional(
+      v.array(
+        XMLEpigraphicUnit,
+        "XMLItemLinks: epigraphicUnit is array of XMLEpigraphicUnit",
+      ),
+    ),
+    scriptUnit: v.optional(
+      v.array(
+        XMLScriptUnit,
+        "XMLItemLinks: scriptUnit is array of XMLScriptUnit",
+      ),
+    ),
   },
   "XMLItemLinks: Shape error",
 );
@@ -2781,24 +3056,10 @@ const XMLTreeIndexEntry: v.GenericSchema<unknown, XML.XMLTreeIndexEntry> =
         {
           kind: v.literal("item"),
           category: v.picklist(
-            [
-              "bibliography",
-              "concept",
-              "spatialUnit",
-              "period",
-              "person",
-              "propertyVariable",
-              "variable",
-              "propertyValue",
-              "value",
-              "resource",
-              "text",
-              "set",
-              "dictionaryUnit",
-              "discourseUnit",
-              "epigraphicUnit",
-              "scriptUnit",
-            ] as const satisfies ReadonlyArray<XML.XMLTreeIndexElementName>,
+            ITEM_CATEGORIES.filter(
+              (category): category is XML.XMLTreeIndexElementName =>
+                category !== "tree",
+            ),
             "XMLTreeIndexEntry: item category is not one a Tree can hold",
           ),
           uuid: v.string("XMLTreeIndexEntry: item uuid is string and required"),
@@ -3168,7 +3429,19 @@ type _SchemaAssertions = AssertAllTrue<
     >,
     SchemaMatchesType<typeof XMLLinkedResource, XML.XMLLinkedResource>,
     SchemaMatchesType<typeof XMLLinkedText, XML.XMLLinkedText>,
-    SchemaMatchesType<typeof XMLDictionaryUnit, XML.XMLDictionaryUnit>,
+    SchemaMatchesType<
+      typeof XMLLinkedDictionaryUnit,
+      XML.XMLLinkedDictionaryUnit
+    >,
+    SchemaMatchesType<
+      typeof XMLLinkedDiscourseUnit,
+      XML.XMLLinkedDiscourseUnit
+    >,
+    SchemaMatchesType<
+      typeof XMLLinkedEpigraphicUnit,
+      XML.XMLLinkedEpigraphicUnit
+    >,
+    SchemaMatchesType<typeof XMLLinkedScriptUnit, XML.XMLLinkedScriptUnit>,
     SchemaMatchesType<typeof XMLLinkedBibliography, XML.XMLLinkedBibliography>,
     SchemaMatchesType<typeof XMLHeading, XML.XMLHeading>,
     SchemaMatchesType<typeof XMLTree, XML.XMLTree>,
@@ -3190,6 +3463,12 @@ type _SchemaAssertions = AssertAllTrue<
     SchemaMatchesType<typeof XMLPropertyVariable, XML.XMLPropertyVariable>,
     SchemaMatchesType<typeof XMLResource, XML.XMLResource>,
     SchemaMatchesType<typeof XMLText, XML.XMLText>,
+    SchemaMatchesType<typeof XMLDictionaryUnit, XML.XMLDictionaryUnit>,
+    SchemaMatchesType<typeof XMLDiscourseUnit, XML.XMLDiscourseUnit>,
+    SchemaMatchesType<typeof XMLEpigraphicUnit, XML.XMLEpigraphicUnit>,
+    SchemaMatchesType<typeof XMLAllographStroke, XML.XMLAllographStroke>,
+    SchemaMatchesType<typeof XMLAllograph, XML.XMLAllograph>,
+    SchemaMatchesType<typeof XMLScriptUnit, XML.XMLScriptUnit>,
     SchemaMatchesType<
       typeof XMLWebsiteContextLevel,
       XML.XMLWebsiteContextLevel

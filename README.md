@@ -45,7 +45,7 @@ present and `error` is `null`; on failure, the parsed value is `null` and
 
 ## Core API
 
-- `fetchItem(uuid, options)` fetches and parses a single OCHRE item. Passing
+- `fetchItem(uuid, options)` fetches and parses a single OCHRE item of any category, including texts and the dictionary, discourse, epigraphic, and script units. A script unit also carries its allographs (each written form of the sign, with its glyph, its font, and the strokes of its drawing in the order they are drawn). Passing
   `category` as a single category narrows the returned TypeScript type to that
   category; passing an array narrows it to any category in that list and lets the
   parser resolve the actual category from the payload. `containedItemCategory`
@@ -70,7 +70,7 @@ present and `error` is `null`; on failure, the parsed value is `null` and
 - `fetchTreeItems(params, containedItemCategories, options)` is the same for a
   Tree, and is how to read a Tree too large to fetch whole. Items nested under
   headings come back flat, in document order.
-- `fetchTreeIndex(uuid, options)` fetches the index of a Tree: its headings and items, nested as the Tree nests them and in Tree order, with only what an index shows (each heading's name and abbreviation, and each item's UUID, category, type, label, abbreviation, and description). It reads a Tree of any category, including the dictionary, text, and writing-system categories that the SDK cannot parse as items yet. The result stays small for a Tree whose items carry full records, because OCHRE builds the index before it sends it.
+- `fetchTreeIndex(uuid, options)` fetches the index of a Tree: its headings and items, nested as the Tree nests them and in Tree order, with only what an index shows (each heading's name and abbreviation, and each item's UUID, category, type, label, abbreviation, and description). The result stays small for a Tree whose items carry full records, because OCHRE builds the index before it sends it.
 - `fetchSetPropertyValues(params, options)` fetches Set property-value facets
   and optional bibliography/period attribute facets for the same query model.
 

@@ -188,19 +188,11 @@ export async function fetchItem<
     shouldOmitEmbeddedItems?: true;
   },
 ): FetchItemResult<
-  | ItemWithoutEmbeddedItems<
-      ItemCategoryWithEmbeddedItems,
-      ContainedItemCategoryFromOption<
-        ItemContainerCategory,
-        TContainedItemCategory
-      >,
-      FetchLanguages<TLanguages>
-    >
-  | Item<
-      Exclude<ItemCategory, ItemCategoryWithEmbeddedItems>,
-      never,
-      FetchLanguages<TLanguages>
-    >
+  ItemWithoutEmbeddedItems<
+    ItemCategory,
+    ContainedItemCategoryFromOption<ItemCategory, TContainedItemCategory>,
+    FetchLanguages<TLanguages>
+  >
 >;
 export async function fetchItem<
   const TCategory extends ItemCategoryOption,
@@ -228,12 +220,7 @@ export async function fetchItem<
 export async function fetchItem<
   const TCategory extends ItemCategoryOption,
   const TContainedItemCategory extends
-    | ContainedItemCategoryOption<
-        Extract<
-          ItemCategoryFromOption<TCategory>,
-          ItemCategoryWithEmbeddedItems
-        >
-      >
+    | ContainedItemCategoryOption<ItemCategoryFromOption<TCategory>>
     | undefined = undefined,
   const TLanguages extends ReadonlyArray<string> | undefined = undefined,
 >(
@@ -244,22 +231,14 @@ export async function fetchItem<
     shouldOmitEmbeddedItems: true;
   },
 ): FetchItemResult<
-  | ItemWithoutEmbeddedItems<
-      Extract<ItemCategoryFromOption<TCategory>, ItemCategoryWithEmbeddedItems>,
-      ContainedItemCategoryFromOption<
-        Extract<
-          ItemCategoryFromOption<TCategory>,
-          ItemCategoryWithEmbeddedItems
-        >,
-        TContainedItemCategory
-      >,
-      FetchLanguages<TLanguages>
-    >
-  | Item<
-      Exclude<ItemCategoryFromOption<TCategory>, ItemCategoryWithEmbeddedItems>,
-      never,
-      FetchLanguages<TLanguages>
-    >
+  ItemWithoutEmbeddedItems<
+    ItemCategoryFromOption<TCategory>,
+    ContainedItemCategoryFromOption<
+      ItemCategoryFromOption<TCategory>,
+      TContainedItemCategory
+    >,
+    FetchLanguages<TLanguages>
+  >
 >;
 export async function fetchItem(
   uuid: string,
@@ -273,7 +252,7 @@ export async function fetchItem(
       item:
         | Item<ItemCategory, SetItemCategory, ReadonlyArray<string>>
         | ItemWithoutEmbeddedItems<
-            ItemCategoryWithEmbeddedItems,
+            ItemCategory,
             SetItemCategory,
             ReadonlyArray<string>
           >;

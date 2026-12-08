@@ -24,7 +24,11 @@ export type ItemCategory =
   | "propertyValue"
   | "resource"
   | "text"
-  | "set";
+  | "set"
+  | "dictionaryUnit"
+  | "discourseUnit"
+  | "epigraphicUnit"
+  | "scriptUnit";
 
 /**
 OCHRE item categories that can contain other items in API payloads.
@@ -105,7 +109,13 @@ The category names that can appear in OCHRE context paths
 */
 export type ContextItemCategory = Exclude<
   ItemCategory,
-  "tree" | "person" | "set"
+  | "tree"
+  | "person"
+  | "set"
+  | "dictionaryUnit"
+  | "discourseUnit"
+  | "epigraphicUnit"
+  | "scriptUnit"
 >;
 
 /**
@@ -594,7 +604,7 @@ export type BaseItem<
   events: Array<Event<T>>;
 };
 
-export type ItemLinkCategory = ItemCategory | "dictionaryUnit";
+export type ItemLinkCategory = ItemCategory;
 
 /**
 Base item data exposed by OCHRE link and reverse-link payloads.
@@ -739,6 +749,27 @@ export type TextItemLink<T extends LanguageCodes = LanguageCodes> = Prettify<
 export type DictionaryUnitItemLink<T extends LanguageCodes = LanguageCodes> =
   Prettify<BaseItemLink<"dictionaryUnit", T>>;
 
+export type DiscourseUnitItemLink<T extends LanguageCodes = LanguageCodes> =
+  Prettify<BaseItemLink<"discourseUnit", T>>;
+
+export type EpigraphicUnitItemLink<T extends LanguageCodes = LanguageCodes> =
+  Prettify<BaseItemLink<"epigraphicUnit", T>>;
+
+/**
+A link to a script unit, with the reading of the sign the link points at
+when it points at one
+*/
+export type ScriptUnitItemLink<T extends LanguageCodes = LanguageCodes> =
+  Prettify<
+    BaseItemLink<"scriptUnit", T> & {
+      reading: {
+        uuid: string | null;
+        type: string | null;
+        text: string;
+      } | null;
+    }
+  >;
+
 /**
 An abridged item reference exposed inside OCHRE links and reverse links.
 */
@@ -770,11 +801,17 @@ export type ItemLink<
                         ? TextItemLink<T>
                         : U extends "dictionaryUnit"
                           ? DictionaryUnitItemLink<T>
-                          : never
+                          : U extends "discourseUnit"
+                            ? DiscourseUnitItemLink<T>
+                            : U extends "epigraphicUnit"
+                              ? EpigraphicUnitItemLink<T>
+                              : U extends "scriptUnit"
+                                ? ScriptUnitItemLink<T>
+                                : never
   : never;
 
 /**
-An Item in OCHRE (can be a tree, set, bibliography, concept, spatial unit, period, person, property value, property variable, or resource)
+An Item in OCHRE (can be a tree, set, bibliography, concept, spatial unit, period, person, property value, property variable, resource, text, dictionary unit, discourse unit, epigraphic unit, or script unit)
 */
 export type Item<
   U extends ItemCategory = ItemCategory,
@@ -804,34 +841,31 @@ export type Item<
                       ? Resource<T, W>
                       : U extends "text"
                         ? Text<T, W>
-                        : never
+                        : U extends "dictionaryUnit"
+                          ? DictionaryUnit<T, W>
+                          : U extends "discourseUnit"
+                            ? DiscourseUnit<T, W>
+                            : U extends "epigraphicUnit"
+                              ? EpigraphicUnit<T, W>
+                              : U extends "scriptUnit"
+                                ? ScriptUnit<T, W>
+                                : never
   : never;
 
 /**
-An item fetched without its embedded item hierarchy.
+An item as `fetchItem` returns it when `shouldOmitEmbeddedItems` is set: without `items` for categories that embed other items, and unchanged for the rest.
 */
 export type ItemWithoutEmbeddedItems<
-  U extends ItemCategoryWithEmbeddedItems = ItemCategoryWithEmbeddedItems,
+  U extends ItemCategory = ItemCategory,
   V extends ContainedItemCategory<U> = ContainedItemCategory<U>,
   T extends LanguageCodes = LanguageCodes,
   W extends ItemPayloadKind = "topLevel",
-> = U extends ItemCategoryWithEmbeddedItems
-  ? U extends "tree"
-    ? Prettify<Omit<Tree<Extract<V, TreeItemCategory>, T, W>, "items">>
-    : U extends "set"
-      ? Prettify<Omit<Set<Extract<V, SetItemCategory>, T, W>, "items">>
-      : U extends "bibliography"
-        ? Prettify<Omit<Bibliography<T, W>, "items">>
-        : U extends "concept"
-          ? Prettify<Omit<Concept<T, W>, "items">>
-          : U extends "spatialUnit"
-            ? Prettify<Omit<SpatialUnit<T, W>, "items">>
-            : U extends "period"
-              ? Prettify<Omit<Period<T, W>, "items">>
-              : U extends "resource"
-                ? Prettify<Omit<Resource<T, W>, "items">>
-                : never
-  : never;
+> =
+  Item<U, V, T, W> extends infer I
+    ? I extends unknown
+      ? Prettify<Omit<I, "items">>
+      : never
+    : never;
 
 /**
 Heading in OCHRE
@@ -844,17 +878,6 @@ export type Heading<
   headings: Array<Heading<U, T>>;
   items: Array<Item<U, never, T, "embedded">>;
 };
-
-/**
-The category of an item in a Tree index, which covers the text, dictionary,
-and writing system categories the SDK does not parse as items yet
-*/
-export type TreeIndexItemCategory =
-  | TreeItemCategory
-  | "dictionaryUnit"
-  | "discourseUnit"
-  | "epigraphicUnit"
-  | "scriptUnit";
 
 /**
 One entry of a Tree index, a heading or an item, holding the entries nested
@@ -870,7 +893,7 @@ export type TreeIndexEntry<T extends LanguageCodes = LanguageCodes> =
   | {
       kind: "item";
       uuid: string;
-      category: TreeIndexItemCategory;
+      category: TreeItemCategory;
       type: string | null;
       label: MultilingualString<T>;
       abbreviation: MultilingualString<T> | null;
@@ -1009,7 +1032,27 @@ export type SetItem<
                           >,
                           "items"
                         >
-                      : never;
+                      : U extends "dictionaryUnit"
+                        ? WithSetItemProperties<
+                            DictionaryUnit<T, "embedded">,
+                            T
+                          >
+                        : U extends "discourseUnit"
+                          ? WithSetItemProperties<
+                              DiscourseUnit<T, "embedded">,
+                              T
+                            >
+                          : U extends "epigraphicUnit"
+                            ? WithSetItemProperties<
+                                EpigraphicUnit<T, "embedded">,
+                                T
+                              >
+                            : U extends "scriptUnit"
+                              ? WithSetItemProperties<
+                                  ScriptUnit<T, "embedded">,
+                                  T
+                                >
+                              : never;
 
 /**
 The location of a Set item, without its properties, for drawing and ordering
@@ -1255,6 +1298,82 @@ type ItemViews<
 > = U extends "topLevel"
   ? { view: Webpage<T> | null; popupView: Webpage<T> | null }
   : unknown;
+
+/**
+The fields shared by the dictionary, discourse, epigraphic, and script units
+of OCHRE
+*/
+type UnitItem<
+  U extends Extract<
+    ItemCategory,
+    "dictionaryUnit" | "discourseUnit" | "epigraphicUnit" | "scriptUnit"
+  >,
+  T extends LanguageCodes,
+  V extends ItemPayloadKind,
+> = BaseItem<U, T, V> & {
+  image: Image<T> | null;
+  coordinates: Array<Coordinates<T>>;
+  periods: Array<Period<T, "embedded">>;
+  links: ItemLinks<T>;
+  reverseLinks: ItemLinks<T>;
+  notes: Array<Note<T>>;
+  properties: Array<Property<T>>;
+  bibliographies: Array<Bibliography<T, "embedded">>;
+};
+
+/**
+Dictionary unit in OCHRE
+*/
+export type DictionaryUnit<
+  T extends LanguageCodes = LanguageCodes,
+  U extends ItemPayloadKind = "topLevel",
+> = Prettify<UnitItem<"dictionaryUnit", T, U>>;
+
+/**
+Discourse unit in OCHRE
+*/
+export type DiscourseUnit<
+  T extends LanguageCodes = LanguageCodes,
+  U extends ItemPayloadKind = "topLevel",
+> = Prettify<UnitItem<"discourseUnit", T, U>>;
+
+/**
+Epigraphic unit in OCHRE
+*/
+export type EpigraphicUnit<
+  T extends LanguageCodes = LanguageCodes,
+  U extends ItemPayloadKind = "topLevel",
+> = Prettify<UnitItem<"epigraphicUnit", T, U>>;
+
+/**
+Script unit in OCHRE, a sign of a writing system with the forms it is written
+in and the values it is read as
+*/
+export type ScriptUnit<
+  T extends LanguageCodes = LanguageCodes,
+  U extends ItemPayloadKind = "topLevel",
+> = Prettify<
+  UnitItem<"scriptUnit", T, U> & { allographs: Array<Allograph<T>> }
+>;
+
+/**
+One stroke of an allograph drawing, in the order it is drawn
+*/
+export type AllographStroke = {
+  points: Array<{ x: number; y: number }>;
+  color: string | null;
+  width: number | null;
+};
+
+/**
+One written form of a script unit
+*/
+export type Allograph<T extends LanguageCodes = LanguageCodes> = {
+  label: MultilingualString<T> | null;
+  font: { name: string; characterIndex: number | null } | null;
+  strokes: Array<AllographStroke>;
+  notes: Array<Note<T>>;
+};
 
 /**
 Resource in OCHRE

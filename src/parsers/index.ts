@@ -1,6 +1,8 @@
 import * as v from "valibot";
 import type { ParserOptions } from "#/parsers/helpers.js";
 import type {
+  Allograph,
+  AllographStroke,
   BaseItem,
   BaseItemLink,
   Bibliography,
@@ -16,7 +18,10 @@ import type {
   ContextNode,
   Coordinates,
   CoordinatesSource,
+  DictionaryUnit,
+  DiscourseUnit,
   DownloadOption,
+  EpigraphicUnit,
   Event,
   Gallery,
   Heading,
@@ -44,6 +49,7 @@ import type {
   PropertyValueContent,
   PropertyVariable,
   Resource,
+  ScriptUnit,
   Section,
   Set,
   SetBibliography,
@@ -65,6 +71,8 @@ import type {
 } from "#/types/index.js";
 import type { Style, Webpage } from "#/types/website.js";
 import type {
+  XMLAllograph,
+  XMLAllographStroke,
   XMLBaseItem,
   XMLBibliography,
   XMLConcept,
@@ -78,7 +86,9 @@ import type {
   XMLData,
   XMLDataItem,
   XMLDictionaryUnit,
+  XMLDiscourseUnit,
   XMLDownloadOptions,
+  XMLEpigraphicUnit,
   XMLEvent,
   XMLGalleryData,
   XMLHeading,
@@ -92,11 +102,15 @@ import type {
   XMLLink,
   XMLLinkedBibliography,
   XMLLinkedConcept,
+  XMLLinkedDictionaryUnit,
+  XMLLinkedDiscourseUnit,
+  XMLLinkedEpigraphicUnit,
   XMLLinkedPeriod,
   XMLLinkedPerson,
   XMLLinkedPropertyValue,
   XMLLinkedPropertyVariable,
   XMLLinkedResource,
+  XMLLinkedScriptUnit,
   XMLLinkedSet,
   XMLLinkedSpatialUnit,
   XMLLinkedText,
@@ -110,6 +124,7 @@ import type {
   XMLPropertyValue as XMLPropertyValueItem,
   XMLPropertyVariable,
   XMLResource,
+  XMLScriptUnit,
   XMLSection,
   XMLSet,
   XMLSetItems,
@@ -119,6 +134,7 @@ import type {
   XMLString,
   XMLText,
   XMLTree,
+  XMLUnitItem,
 } from "#/xml/types.js";
 import {
   CONTEXT_CATEGORY_ALIASES,
@@ -170,6 +186,10 @@ type XMLItemHierarchy = Partial<{
   resource: Array<XMLResource | { resource: Array<XMLResource> }>;
   text: Array<XMLText>;
   set: Array<XMLSet>;
+  dictionaryUnit: Array<XMLDictionaryUnit>;
+  discourseUnit: Array<XMLDiscourseUnit>;
+  epigraphicUnit: Array<XMLEpigraphicUnit>;
+  scriptUnit: Array<XMLScriptUnit>;
 }>;
 
 type XMLItemLinkHierarchy = Partial<{
@@ -186,7 +206,10 @@ type XMLItemLinkHierarchy = Partial<{
   resource: Array<XMLLinkedResource | { resource: Array<XMLLinkedResource> }>;
   text: Array<XMLLinkedText>;
   set: Array<XMLLinkedSet>;
-  dictionaryUnit: Array<XMLDictionaryUnit>;
+  dictionaryUnit: Array<XMLLinkedDictionaryUnit>;
+  discourseUnit: Array<XMLLinkedDiscourseUnit>;
+  epigraphicUnit: Array<XMLLinkedEpigraphicUnit>;
+  scriptUnit: Array<XMLLinkedScriptUnit>;
 }>;
 
 export type RawOchre = XMLData["result"]["ochre"];
@@ -363,10 +386,72 @@ const ITEM_CATEGORIES = {
       parseSetItemLink(item as XMLLinkedSet, options),
   },
   dictionaryUnit: {
-    parseEmbedded: null,
-    parseSetItem: null,
+    parseEmbedded: (item, options) =>
+      parseDictionaryUnit(item as XMLDictionaryUnit, options),
+    parseSetItem: (item, options) => {
+      const dictionaryUnit = item as XMLDictionaryUnit;
+      return withSetItemProperties(
+        parseDictionaryUnit(dictionaryUnit, options),
+        dictionaryUnit.properties,
+        options,
+      );
+    },
     parseLink: (item, options) =>
-      parseDictionaryUnitItemLink(item as XMLDictionaryUnit, options),
+      parseBaseItemLink(
+        "dictionaryUnit",
+        item as XMLLinkedDictionaryUnit,
+        options,
+      ),
+  },
+  discourseUnit: {
+    parseEmbedded: (item, options) =>
+      parseDiscourseUnit(item as XMLDiscourseUnit, options),
+    parseSetItem: (item, options) => {
+      const discourseUnit = item as XMLDiscourseUnit;
+      return withSetItemProperties(
+        parseDiscourseUnit(discourseUnit, options),
+        discourseUnit.properties,
+        options,
+      );
+    },
+    parseLink: (item, options) =>
+      parseBaseItemLink(
+        "discourseUnit",
+        item as XMLLinkedDiscourseUnit,
+        options,
+      ),
+  },
+  epigraphicUnit: {
+    parseEmbedded: (item, options) =>
+      parseEpigraphicUnit(item as XMLEpigraphicUnit, options),
+    parseSetItem: (item, options) => {
+      const epigraphicUnit = item as XMLEpigraphicUnit;
+      return withSetItemProperties(
+        parseEpigraphicUnit(epigraphicUnit, options),
+        epigraphicUnit.properties,
+        options,
+      );
+    },
+    parseLink: (item, options) =>
+      parseBaseItemLink(
+        "epigraphicUnit",
+        item as XMLLinkedEpigraphicUnit,
+        options,
+      ),
+  },
+  scriptUnit: {
+    parseEmbedded: (item, options) =>
+      parseScriptUnit(item as XMLScriptUnit, options),
+    parseSetItem: (item, options) => {
+      const scriptUnit = item as XMLScriptUnit;
+      return withSetItemProperties(
+        parseScriptUnit(scriptUnit, options),
+        scriptUnit.properties,
+        options,
+      );
+    },
+    parseLink: (item, options) =>
+      parseScriptUnitItemLink(item as XMLLinkedScriptUnit, options),
   },
   heading: { parseEmbedded: null, parseSetItem: null, parseLink: null },
 } as const satisfies Record<HierarchyEntryCategory, ItemCategoryEntry>;
@@ -1594,11 +1679,25 @@ function parseTextItemLink<T extends ReadonlyArray<string>>(
   };
 }
 
-function parseDictionaryUnitItemLink<T extends ReadonlyArray<string>>(
-  rawDictionaryUnit: XMLDictionaryUnit,
+function parseScriptUnitItemLink<T extends ReadonlyArray<string>>(
+  rawScriptUnit: XMLLinkedScriptUnit,
   options: ParserOptions<T>,
-): ItemLink<"dictionaryUnit", T> {
-  return parseBaseItemLink("dictionaryUnit", rawDictionaryUnit, options);
+): ItemLink<"scriptUnit", T> {
+  const rawReading = rawScriptUnit.reading?.[0];
+  const readingUuid = parseStringLike(rawReading?.uuid);
+  const readingText = rawReading?.payload?.trim() ?? "";
+
+  return {
+    ...parseBaseItemLink("scriptUnit", rawScriptUnit, options),
+    reading:
+      rawReading == null || (readingUuid == null && readingText === "")
+        ? null
+        : {
+            uuid: readingUuid,
+            type: parseStringLike(rawReading.type),
+            text: readingText,
+          },
+  };
 }
 
 export function parseLinks<T extends ReadonlyArray<string>>(
@@ -2343,6 +2442,129 @@ function parseText<T extends ReadonlyArray<string>>(
     periods: parsePeriodList(rawText.periods, options),
     creators: parsePersonList(rawText.creators?.creator, options),
     editions,
+  };
+}
+
+function parseUnitItemFields<T extends ReadonlyArray<string>>(
+  rawUnit: XMLUnitItem,
+  options: ParserOptions<T>,
+): Omit<
+  DictionaryUnit<T, "embedded">,
+  keyof BaseItem<"dictionaryUnit", T, "embedded">
+> {
+  return {
+    image: parseImage(rawUnit.image, options),
+    coordinates: parseCoordinates(rawUnit.coordinates, options),
+    periods: parsePeriodList(rawUnit.periods, options),
+    links: parseLinks(rawUnit.links, options),
+    reverseLinks: parseReverseLinks(rawUnit.reverseLinks, options),
+    notes: parseNotes(rawUnit.notes, options),
+    properties: parseProperties(rawUnit.properties, options),
+    bibliographies: parseBibliographyList(rawUnit.bibliographies, options),
+  };
+}
+
+function parseDictionaryUnit<T extends ReadonlyArray<string>>(
+  rawDictionaryUnit: XMLDictionaryUnit,
+  options: ParserOptions<T>,
+): DictionaryUnit<T, "embedded"> {
+  return {
+    ...parseBaseItem("dictionaryUnit", rawDictionaryUnit, options),
+    ...parseUnitItemFields(rawDictionaryUnit, options),
+  };
+}
+
+function parseDiscourseUnit<T extends ReadonlyArray<string>>(
+  rawDiscourseUnit: XMLDiscourseUnit,
+  options: ParserOptions<T>,
+): DiscourseUnit<T, "embedded"> {
+  return {
+    ...parseBaseItem("discourseUnit", rawDiscourseUnit, options),
+    ...parseUnitItemFields(rawDiscourseUnit, options),
+  };
+}
+
+function parseEpigraphicUnit<T extends ReadonlyArray<string>>(
+  rawEpigraphicUnit: XMLEpigraphicUnit,
+  options: ParserOptions<T>,
+): EpigraphicUnit<T, "embedded"> {
+  return {
+    ...parseBaseItem("epigraphicUnit", rawEpigraphicUnit, options),
+    ...parseUnitItemFields(rawEpigraphicUnit, options),
+  };
+}
+
+function parseFiniteNumber(value: string | undefined): number | null {
+  if (value == null || value.trim() === "") {
+    return null;
+  }
+
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function parseAllographStroke(rawStroke: XMLAllographStroke): AllographStroke {
+  const points: AllographStroke["points"] = [];
+  const rawPoints = rawStroke.points?.trim().split(/\s+/) ?? [];
+  for (const point of rawPoints) {
+    const [x, y] = point.split(",", 2);
+    const parsedX = parseFiniteNumber(x);
+    const parsedY = parseFiniteNumber(y);
+    if (parsedX != null && parsedY != null) {
+      points.push({ x: parsedX, y: parsedY });
+    }
+  }
+
+  return {
+    points,
+    color: parseStringLike(rawStroke.stroke),
+    width: parseFiniteNumber(rawStroke["stroke-width"]),
+  };
+}
+
+function parseAllograph<T extends ReadonlyArray<string>>(
+  rawAllograph: XMLAllograph,
+  options: ParserOptions<T>,
+): Allograph<T> {
+  const identification = rawAllograph.identification;
+  const fontName = parseStringLike(identification?.fontURI);
+
+  const strokes: Array<AllographStroke> = [];
+  const rawStrokes = rawAllograph.svg?.polyline ?? [];
+  for (const rawStroke of rawStrokes) {
+    const stroke = parseAllographStroke(rawStroke);
+    if (stroke.points.length > 0) {
+      strokes.push(stroke);
+    }
+  }
+
+  return {
+    label: parseContentLike(identification?.label, options),
+    font:
+      fontName == null
+        ? null
+        : {
+            name: fontName,
+            characterIndex: parseFiniteNumber(
+              identification?.fontIndex_decimal,
+            ),
+          },
+    strokes,
+    notes: parseNotes(rawAllograph.notes, options),
+  };
+}
+
+function parseScriptUnit<T extends ReadonlyArray<string>>(
+  rawScriptUnit: XMLScriptUnit,
+  options: ParserOptions<T>,
+): ScriptUnit<T, "embedded"> {
+  return {
+    ...parseBaseItem("scriptUnit", rawScriptUnit, options),
+    ...parseUnitItemFields(rawScriptUnit, options),
+    allographs: Array.from(
+      rawScriptUnit.allographs?.allograph ?? [],
+      (allograph) => parseAllograph(allograph, options),
+    ),
   };
 }
 

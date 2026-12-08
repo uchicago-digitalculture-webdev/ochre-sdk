@@ -616,6 +616,40 @@ function parseWhitespaceOnlyItem(
   return applyNewlineWhitespace("", item.whitespace, options.rendering);
 }
 
+function parseLinkLabel<V extends ReadonlyArray<string>>(
+  link: XMLRichTextLink,
+  contentItem: XMLContent["content"][number],
+  languages: V,
+): MultilingualString<V> {
+  if (link.identification == null) {
+    return MultilingualString.create(contentItem.lang, "", languages);
+  }
+
+  return "content" in link.identification.label
+    ? parseXMLContent(link.identification.label, { languages })
+    : MultilingualString.create(
+        contentItem.lang,
+        parseXMLString(link.identification.label),
+        languages,
+      );
+}
+
+function getFirstLinkLabel<V extends ReadonlyArray<string>>(
+  item: XMLRichTextItem,
+  contentItem: XMLContent["content"][number],
+  options: { languages: V; rendering: TextRendering },
+): string {
+  const link = getXMLRichTextLinks(item)[0];
+  if (link == null) {
+    return "";
+  }
+
+  const label = parseLinkLabel(link, contentItem, options.languages);
+  return options.rendering === "plain"
+    ? label.getText(contentItem.lang)
+    : label.getRichText(contentItem.lang);
+}
+
 function parseXMLStringItem<V extends ReadonlyArray<string>>(
   item: XMLRichTextItem,
   contentItem: XMLContent["content"][number],
@@ -639,6 +673,10 @@ function parseXMLStringItem<V extends ReadonlyArray<string>>(
         : parseNestedStringItems(item.string ?? [], contentItem, {
             ...options,
           });
+
+    if (linkString.trim() === "") {
+      linkString = getFirstLinkLabel(item, contentItem, options);
+    }
 
     if (item.rend != null) {
       linkString = parseRenderOptions(linkString, item.rend, options.rendering);
@@ -1016,16 +1054,7 @@ function renderRichTextItem<V extends ReadonlyArray<string>>(
 
   let result = "";
   for (const link of links) {
-    const linkContent =
-      link.identification != null
-        ? "content" in link.identification.label
-          ? parseXMLContent(link.identification.label, { languages })
-          : MultilingualString.create(
-              contentItem.lang,
-              parseXMLString(link.identification.label),
-              languages,
-            )
-        : MultilingualString.create(contentItem.lang, "", languages);
+    const linkContent = parseLinkLabel(link, contentItem, languages);
     const contentText =
       rendering === "plain"
         ? linkContent.getExactText(contentItem.lang)
