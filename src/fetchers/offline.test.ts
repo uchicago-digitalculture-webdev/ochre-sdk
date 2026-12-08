@@ -4,6 +4,7 @@ import { fetchItemChildren } from "#/fetchers/item-children.js";
 import { fetchItemHasOcr } from "#/fetchers/item-has-ocr.js";
 import { fetchItemLinks } from "#/fetchers/item-links.js";
 import { fetchItemOcrData } from "#/fetchers/item-ocr-data.js";
+import { fetchTreeIndex } from "#/fetchers/tree/tree-index.js";
 import { fetchWebsiteMetadata } from "#/fetchers/website-metadata.js";
 import { ochreFixtureFetch } from "#/fixtures.js";
 
@@ -88,6 +89,63 @@ describe("fetchGallery", () => {
     expect(result.gallery?.resources[0]?.uuid).toBe(CHILD_UUID);
     expect(result.gallery?.maxLength).toBe(1);
     expect(mock.requests[0]!.body).toContain(ITEM_UUID);
+  });
+});
+
+describe("fetchTreeIndex", () => {
+  it("keeps headings and nested items in Tree order with their index fields", async () => {
+    const mock = ochreFixtureFetch(
+      ochre(`<treeIndex found="true">
+  <indexEntry kind="heading" name="Man and his occupations" abbreviation="A">
+    <indexEntry kind="item" category="scriptUnit" uuid="${CHILD_UUID}">
+      <identification><label><content lang="eng"><string>A1</string></content></label></identification>
+      <description><content lang="eng"><string>seated man</string></content></description>
+    </indexEntry>
+  </indexEntry>
+  <indexEntry kind="item" category="resource" uuid="${PAGE_UUID}" type="externalDocument">
+    <identification><label><content lang="eng"><string>Volume</string></content></label></identification>
+    <description/>
+    <indexEntry kind="item" category="value" uuid="${ITEM_UUID}">
+      <identification><label><content lang="eng"><string>Chapter</string></content></label></identification>
+    </indexEntry>
+  </indexEntry>
+</treeIndex>`),
+    );
+
+    const result = await fetchTreeIndex(ITEM_UUID, { fetch: mock.fetch });
+
+    expect(result.error).toBeNull();
+    const [heading, volume] = result.entries ?? [];
+    expect(heading).toMatchObject({
+      kind: "heading",
+      name: "Man and his occupations",
+      abbreviation: "A",
+    });
+    const glyph = heading?.entries[0];
+    expect(
+      glyph?.kind === "item" ? glyph.description?.getText("eng") : null,
+    ).toBe("seated man");
+    expect(volume).toMatchObject({
+      kind: "item",
+      uuid: PAGE_UUID,
+      category: "resource",
+      type: "externalDocument",
+      description: null,
+    });
+    expect(volume?.entries[0]).toMatchObject({
+      kind: "item",
+      category: "propertyValue",
+    });
+    expect(mock.requests[0]!.body).toContain('fn:collection("ochre/tree")');
+  });
+
+  it("reports a Tree that does not exist", async () => {
+    const mock = ochreFixtureFetch(ochre(`<treeIndex found="false"/>`));
+
+    const result = await fetchTreeIndex(ITEM_UUID, { fetch: mock.fetch });
+
+    expect(result.entries).toBeNull();
+    expect(result.error).toContain("No OCHRE Tree found");
   });
 });
 

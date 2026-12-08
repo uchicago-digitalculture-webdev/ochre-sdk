@@ -70,6 +70,7 @@ present and `error` is `null`; on failure, the parsed value is `null` and
 - `fetchTreeItems(params, containedItemCategories, options)` is the same for a
   Tree, and is how to read a Tree too large to fetch whole. Items nested under
   headings come back flat, in document order.
+- `fetchTreeIndex(uuid, options)` fetches the index of a Tree: its headings and items, nested as the Tree nests them and in Tree order, with only what an index shows (each heading's name and abbreviation, and each item's UUID, category, type, label, abbreviation, and description). It reads a Tree of any category, including the dictionary, text, and writing-system categories that the SDK cannot parse as items yet. The result stays small for a Tree whose items carry full records, because OCHRE builds the index before it sends it.
 - `fetchSetPropertyValues(params, options)` fetches Set property-value facets
   and optional bibliography/period attribute facets for the same query model.
 

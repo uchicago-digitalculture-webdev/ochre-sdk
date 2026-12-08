@@ -45,7 +45,11 @@ import { parseWebsiteOptions } from "#/parsers/website/options.js";
 import { websitePresentationReader } from "#/parsers/website/reader.js";
 import { parseResponsiveCssStyles } from "#/parsers/website/styles.js";
 import { normalizeWebsiteResources } from "#/parsers/website/walk.js";
-import { collectionVariantSchema, componentSchema } from "#/schemas.js";
+import {
+  collectionVariantSchema,
+  componentSchema,
+  indexVariantSchema,
+} from "#/schemas.js";
 
 type CollectionComponent<T extends ReadonlyArray<string>> = Extract<
   WebElementComponent<T>,
@@ -1042,6 +1046,43 @@ function parseImageGalleryComponent<T extends ReadonlyArray<string>>(
   };
 }
 
+function parseIndexComponent<T extends ReadonlyArray<string>>(
+  parameters: WebElementComponentParameters<T>,
+): WebElementComponent<T> {
+  const { componentProperty, componentReader, elementResource, websiteLinks } =
+    parameters;
+
+  const indexLink = findWebsiteLink(websiteLinks, "tree");
+  if (indexLink == null) {
+    throw new Error(
+      formatComponentError("Index link not found", "index", elementResource),
+      { cause: componentProperty },
+    );
+  }
+
+  const variant = componentReader.value("variant");
+
+  const properties = {
+    isFilterInputDisplayed: false,
+    isDescriptionDisplayed: false,
+    isAbbreviationDisplayed: false,
+    isSidebarDisplayed: false,
+  };
+  componentReader.readAll(properties, {
+    isFilterInputDisplayed: "filter-input-displayed",
+    isDescriptionDisplayed: "description-displayed",
+    isAbbreviationDisplayed: "abbreviation-displayed",
+    isSidebarDisplayed: "sidebar-displayed",
+  });
+
+  return {
+    component: "index",
+    linkUuid: indexLink.uuid,
+    variant: v.is(indexVariantSchema, variant) ? variant : "default",
+    ...properties,
+  };
+}
+
 const MAP_COMPONENT_DEFAULTS: Pick<
   Extract<WebElementComponent, { component: "map" }>,
   | "isInteractive"
@@ -1549,6 +1590,7 @@ export const WEB_ELEMENT_COMPONENT_PARSERS = {
   "iiif-viewer": parseIiifViewerComponent,
   image: parseImageComponent,
   "image-gallery": parseImageGalleryComponent,
+  index: parseIndexComponent,
   map: parseMapComponent,
   query: parseQueryComponent,
   table: parseTableComponent,

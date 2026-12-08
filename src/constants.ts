@@ -33,6 +33,7 @@ export const XML_ARRAY_TAGS: ReadonlyArray<string> = [
   "observation",
   "observer",
   "heading",
+  "indexEntry",
   "note",
   "reference",
   "coord",

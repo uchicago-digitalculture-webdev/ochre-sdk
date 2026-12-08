@@ -846,6 +846,39 @@ export type Heading<
 };
 
 /**
+The category of an item in a Tree index, which covers the text, dictionary,
+and writing system categories the SDK does not parse as items yet
+*/
+export type TreeIndexItemCategory =
+  | TreeItemCategory
+  | "dictionaryUnit"
+  | "discourseUnit"
+  | "epigraphicUnit"
+  | "scriptUnit";
+
+/**
+One entry of a Tree index, a heading or an item, holding the entries nested
+under it in Tree order
+*/
+export type TreeIndexEntry<T extends LanguageCodes = LanguageCodes> =
+  | {
+      kind: "heading";
+      name: string;
+      abbreviation: string | null;
+      entries: Array<TreeIndexEntry<T>>;
+    }
+  | {
+      kind: "item";
+      uuid: string;
+      category: TreeIndexItemCategory;
+      type: string | null;
+      label: MultilingualString<T>;
+      abbreviation: MultilingualString<T> | null;
+      description: MultilingualString<T> | null;
+      entries: Array<TreeIndexEntry<T>>;
+    };
+
+/**
 Tree in OCHRE
 */
 export type Tree<

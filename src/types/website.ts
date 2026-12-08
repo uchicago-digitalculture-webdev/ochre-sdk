@@ -122,6 +122,12 @@ export type WebCollectionVariant =
   | "showcase";
 
 /**
+How an index displays a hierarchy: as one nested list, or with its
+top-level entries as horizontal or vertical tabs
+*/
+export type WebIndexVariant = "default" | "tabs-horizontal" | "tabs-vertical";
+
+/**
 How a website indicates that content is loading
 */
 export type WebLoadingVariant = "spinner" | "skeleton" | "animation" | "none";
@@ -500,6 +506,15 @@ export type WebElementComponent<T extends LanguageCodes = LanguageCodes> =
       width: string | null;
     }
   | { component: "iiif-viewer"; linkUuid: string; variant: WebIiifViewer }
+  | {
+      component: "index";
+      linkUuid: string;
+      variant: WebIndexVariant;
+      isFilterInputDisplayed: boolean;
+      isDescriptionDisplayed: boolean;
+      isAbbreviationDisplayed: boolean;
+      isSidebarDisplayed: boolean;
+    }
   | {
       component: "image";
       images: Array<WebImage<T>>;

@@ -811,6 +811,52 @@ export type XMLGallery = {
 
 export type XMLGalleryData = { result: { ochre: { gallery: XMLGallery } } };
 
+export type XMLTreeIndexElementName =
+  | "bibliography"
+  | "concept"
+  | "spatialUnit"
+  | "period"
+  | "person"
+  | "propertyVariable"
+  | "variable"
+  | "propertyValue"
+  | "value"
+  | "resource"
+  | "text"
+  | "set"
+  | "dictionaryUnit"
+  | "discourseUnit"
+  | "epigraphicUnit"
+  | "scriptUnit";
+
+export type XMLTreeIndexEntry =
+  | {
+      kind: "heading";
+      name: string;
+      abbreviation?: string;
+      indexEntry?: Array<XMLTreeIndexEntry>;
+    }
+  | {
+      kind: "item";
+      category: XMLTreeIndexElementName;
+      uuid: string;
+      type?: string;
+      identification: XMLIdentification;
+      description?: XMLContent | XMLString;
+      indexEntry?: Array<XMLTreeIndexEntry>;
+    };
+
+export type XMLTreeIndexData = {
+  result: {
+    ochre: {
+      treeIndex: {
+        found: "true" | "false";
+        indexEntry?: Array<XMLTreeIndexEntry>;
+      };
+    };
+  };
+};
+
 export type XMLSetItems = XMLItemLinks & {
   totalCount: number;
   page: number;

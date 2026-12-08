@@ -173,6 +173,52 @@ describe("web element component parsers", () => {
     });
   });
 
+  it("reads an index's tree link, variant, and display settings", () => {
+    const component = WEB_ELEMENT_COMPONENT_PARSERS.index(
+      parameters({
+        component: "index",
+        componentProperties: [
+          property("variant", "tabs-vertical"),
+          property("description-displayed", {
+            payload: "true",
+            dataType: "boolean",
+          }),
+          property("sidebar-displayed", {
+            payload: "true",
+            dataType: "boolean",
+          }),
+        ],
+        links: {
+          tree: [{ uuid: PAGE_UUID, identification: identification("Index") }],
+        },
+      }),
+    );
+
+    expect(component).toStrictEqual({
+      component: "index",
+      linkUuid: PAGE_UUID,
+      variant: "tabs-vertical",
+      isFilterInputDisplayed: false,
+      isDescriptionDisplayed: true,
+      isAbbreviationDisplayed: false,
+      isSidebarDisplayed: true,
+    });
+  });
+
+  it("falls back to the default index variant for an unassigned one", () => {
+    const component = WEB_ELEMENT_COMPONENT_PARSERS.index(
+      parameters({
+        component: "index",
+        componentProperties: [property("variant", "<unassigned>")],
+        links: {
+          tree: [{ uuid: PAGE_UUID, identification: identification("Index") }],
+        },
+      }),
+    );
+
+    expect(component).toMatchObject({ component: "index", variant: "default" });
+  });
+
   it("names the component and the element when a required link is missing", () => {
     expect(() =>
       WEB_ELEMENT_COMPONENT_PARSERS.map(parameters({ component: "map" })),
@@ -184,7 +230,7 @@ describe("web element component parsers", () => {
       WEB_ELEMENT_COMPONENT_PARSERS,
     ) as Array<WebElementComponent["component"]>;
 
-    expect(componentNames).toHaveLength(21);
+    expect(componentNames).toHaveLength(22);
   });
 });
 

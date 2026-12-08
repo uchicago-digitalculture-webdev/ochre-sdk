@@ -2751,6 +2751,98 @@ export const XMLGalleryData = v.object(
   "XMLGalleryData: Shape error",
 );
 
+const XMLTreeIndexEntry: v.GenericSchema<unknown, XML.XMLTreeIndexEntry> =
+  v.variant(
+    "kind",
+    [
+      v.object(
+        {
+          kind: v.literal("heading"),
+          name: v.string(
+            "XMLTreeIndexEntry: heading name is string and required",
+          ),
+          abbreviation: v.optional(
+            v.string(
+              "XMLTreeIndexEntry: heading abbreviation is string and optional",
+            ),
+          ),
+          indexEntry: v.optional(
+            v.array(
+              v.lazy(
+                (): v.GenericSchema<unknown, XML.XMLTreeIndexEntry> =>
+                  XMLTreeIndexEntry,
+              ),
+            ),
+          ),
+        },
+        "XMLTreeIndexEntry: heading shape error",
+      ),
+      v.object(
+        {
+          kind: v.literal("item"),
+          category: v.picklist(
+            [
+              "bibliography",
+              "concept",
+              "spatialUnit",
+              "period",
+              "person",
+              "propertyVariable",
+              "variable",
+              "propertyValue",
+              "value",
+              "resource",
+              "text",
+              "set",
+              "dictionaryUnit",
+              "discourseUnit",
+              "epigraphicUnit",
+              "scriptUnit",
+            ] as const satisfies ReadonlyArray<XML.XMLTreeIndexElementName>,
+            "XMLTreeIndexEntry: item category is not one a Tree can hold",
+          ),
+          uuid: v.string("XMLTreeIndexEntry: item uuid is string and required"),
+          type: v.optional(
+            v.string("XMLTreeIndexEntry: item type is string and optional"),
+          ),
+          identification: XMLIdentification,
+          description: v.optional(v.union([XMLContent, XMLString])),
+          indexEntry: v.optional(
+            v.array(
+              v.lazy(
+                (): v.GenericSchema<unknown, XML.XMLTreeIndexEntry> =>
+                  XMLTreeIndexEntry,
+              ),
+            ),
+          ),
+        },
+        "XMLTreeIndexEntry: item shape error",
+      ),
+    ],
+    "XMLTreeIndexEntry: kind is heading or item",
+  );
+
+export const XMLTreeIndexData: v.GenericSchema<unknown, XML.XMLTreeIndexData> =
+  v.object(
+    {
+      result: v.object({
+        ochre: v.object(
+          {
+            treeIndex: v.object(
+              {
+                found: v.picklist(["true", "false"]),
+                indexEntry: v.optional(v.array(XMLTreeIndexEntry)),
+              },
+              "XMLTreeIndexData: treeIndex shape error",
+            ),
+          },
+          "XMLTreeIndexData: ochre",
+        ),
+      }),
+    },
+    "XMLTreeIndexData: Shape error",
+  );
+
 const XMLSetItems = v.intersect([
   XMLItemLinks,
   v.object(

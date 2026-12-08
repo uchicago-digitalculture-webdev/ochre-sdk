@@ -9,6 +9,7 @@ import type {
 import type {
   WebCollectionVariant,
   WebElementComponent,
+  WebIndexVariant,
 } from "#/types/website.js";
 import { DEFAULT_PAGE_SIZE } from "#/constants.js";
 import { getOchreLanguageCode, isOchreLanguageCode } from "#/languages.js";
@@ -80,6 +81,7 @@ export const componentSchema = v.picklist(
     "iiif-viewer",
     "image",
     "image-gallery",
+    "index",
     "map",
     "query",
     "search-bar",
@@ -102,6 +104,16 @@ export const collectionVariantSchema = v.picklist([
   "tile",
   "showcase",
 ] as const satisfies ReadonlyArray<WebCollectionVariant>);
+
+/**
+Valid variants for the "index" component
+@internal
+*/
+export const indexVariantSchema = v.picklist([
+  "default",
+  "tabs-horizontal",
+  "tabs-vertical",
+] as const satisfies ReadonlyArray<WebIndexVariant>);
 
 /**
 Schema for validating gallery parameters
