@@ -23,6 +23,7 @@ import type {
   XMLWebsiteTree,
 } from "#/xml/types.js";
 import {
+  parseContentLike,
   parseLicense,
   parseRequiredContentLike,
   parseStringContent,
@@ -710,6 +711,7 @@ function parseWebsiteTree<
     metadata: context.metadata,
     publicationDateTime: websiteTree.publicationDateTime ?? null,
     identification: parseIdentification(websiteTree.identification, options),
+    description: parseContentLike(websiteTree.description, options),
     creators: websiteTree.creators
       ? parsePersonList(websiteTree.creators.creator, options)
       : [],

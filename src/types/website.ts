@@ -227,6 +227,7 @@ export type Website<T extends LanguageCodes = LanguageCodes> = {
   metadata: Metadata<T>;
   publicationDateTime: Date | null;
   identification: Identification<T>;
+  description: MultilingualString<T> | null;
   creators: Array<Person<T, "embedded">>;
   license: License | null;
   items: Array<Webpage<T>>;

@@ -186,6 +186,7 @@ function websiteData(page = pageResource()) {
             uuid: UUID.website,
             publicationDateTime: PUBLICATION_DATE,
             identification: identification("Website"),
+            description: content("Website description"),
             properties: {
               property: [property("presentation", "website")],
               simplify: "true",
@@ -425,6 +426,7 @@ describe("parseWebsite", () => {
       uuid: UUID.project,
       abbreviation: "TEST",
     });
+    expect(website.description?.getText("eng")).toBe("Website description");
     expect(website.properties.options.scopes?.[0]?.uuid).toBe(UUID.scope);
     expect(website.properties.options.labels.title?.getText("eng")).toBe(
       "Browse title",
