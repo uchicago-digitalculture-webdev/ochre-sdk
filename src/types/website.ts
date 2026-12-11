@@ -196,7 +196,7 @@ export type WebsitePropertyQuery<T extends LanguageCodes = LanguageCodes> =
 Represents the OCHRE website type
 */
 export type WebsiteType =
-  | "traditional"
+  | "apple"
   | "digital-collection"
   | "plum"
   | "cedar"

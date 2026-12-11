@@ -58,7 +58,7 @@ export function parseWebsiteProperties<T extends ReadonlyArray<string>>(
   componentDefaults: Website<T>["properties"]["componentDefaults"],
 ): Website<T>["properties"] {
   const returnProperties: Website<T>["properties"] = {
-    type: parent?.type ?? "traditional",
+    type: parent?.type ?? "apple",
     status: parent?.status ?? "development",
     versionLabel: parent?.versionLabel ?? "release",
     privacy: parent?.privacy ?? "public",
