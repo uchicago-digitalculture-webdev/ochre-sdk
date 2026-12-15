@@ -122,7 +122,7 @@ export function transformPermanentIdentificationUrl(url: string): string {
 }
 
 /**
-Rewrite a permanent identification URL as a website item route
+Rewrite a permanent identification URL, raw or already rewritten as an OCHRE API endpoint, as a website item route
 @param url - The permanent identification URL
 @returns The item route
 @internal
@@ -130,7 +130,9 @@ Rewrite a permanent identification URL as a website item route
 export function transformPermanentIdentificationUrlToItemLink(
   url: string,
 ): string {
-  return url.replace(PERMANENT_IDENTIFICATION_URL_PREFIX, "/item/");
+  return url
+    .replace(PERMANENT_IDENTIFICATION_URL_PREFIX, "/item/")
+    .replace(`${OCHRE_ENDPOINT}?uuid=`, "/item/");
 }
 
 /**

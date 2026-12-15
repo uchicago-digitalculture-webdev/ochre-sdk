@@ -1179,7 +1179,7 @@ function parsePropertyValueContent<T extends ReadonlyArray<string>>(
     uuid: value.uuid == null || value.uuid === "" ? null : value.uuid,
     publicationDateTime: value.publicationDateTime ?? null,
     unit: value.unit ?? null,
-    href: value.href ?? null,
+    href: parseHref(value.href),
     height: value.height ?? null,
     width: value.width ?? null,
     fileSize: value.fileSize ?? null,
