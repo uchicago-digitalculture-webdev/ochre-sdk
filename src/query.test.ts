@@ -284,9 +284,12 @@ describe("string target queries", () => {
       'cts:element-query(xs:QName("properties")',
       "let $contentQuery :=",
       "let $rawValueQuery :=",
-      "let $bareValueQuery :=",
       'cts:element-attribute-value-query(xs:QName("value"), xs:QName("rawValue"), "fortification"',
-      'cts:element-value-query(xs:QName("value"), "fortification"',
+      'let $ownTextQuery := cts:element-value-query(xs:QName("value"), "fortification"',
+      "$ownTextQuery))",
+    ]);
+    expectContainsNone(queryText, [
+      'cts:element-query(xs:QName("value"), cts:element-value-query(xs:QName("value")',
     ]);
   });
 });
@@ -450,7 +453,7 @@ describe("property target queries", () => {
     expect(queryExpression).not.toContain('xs:QName("value")');
   });
 
-  it("compiles exact string property queries as indexed value equality against content/string, rawValue, and direct text", () => {
+  it("compiles exact string property queries as indexed value equality against content/string, rawValue, and own value text", () => {
     const queryText = compiledQueryText({
       target: "property",
       propertyVariable: MEDIA_TYPE_UUID,
@@ -467,13 +470,13 @@ describe("property target queries", () => {
       'cts:element-attribute-value-query(xs:QName("label"), xs:QName("relation"), "related")',
       "let $contentQuery :=",
       "let $rawValueQuery :=",
-      "let $bareValueQuery :=",
       'cts:element-value-query(xs:QName("string"), "Map"',
       'cts:element-attribute-value-query(xs:QName("value"), xs:QName("rawValue"), "Map"',
-      'cts:element-value-query(xs:QName("value"), "Map"',
+      'let $ownTextQuery := cts:element-value-query(xs:QName("value"), "Map"',
     ]);
     expectContainsNone(queryText, [
       "cts:word-query(",
+      'cts:element-query(xs:QName("value"), cts:element-value-query(xs:QName("value")',
       'cts:not-query(cts:element-attribute-value-query(xs:QName("value"), xs:QName("inherited"), "true"))',
     ]);
   });
@@ -493,6 +496,7 @@ describe("property target queries", () => {
       `cts:element-attribute-value-query(xs:QName("label"), xs:QName("uuid"), "${MEDIA_TYPE_UUID}")`,
       "let $contentQuery :=",
       "cts:word-query(",
+      'let $ownTextQuery := cts:element-word-query(xs:QName("value")',
     ]);
   });
 
@@ -511,7 +515,7 @@ describe("property target queries", () => {
       `cts:element-attribute-value-query(xs:QName("label"), xs:QName("uuid"), "${MEDIA_TYPE_UUID}")`,
       "let $contentQuery :=",
       "let $rawValueQuery :=",
-      "let $bareValueQuery :=",
+      "let $ownTextQuery :=",
     ]);
     expectContainsNone(queryText, ['xs:QName("dataType")']);
   });
@@ -540,14 +544,20 @@ describe("property target queries", () => {
   });
 
   const scalarPropertyCases = [
-    { dataType: "integer", value: "42" },
-    { dataType: "decimal", value: "42.5" },
-    { dataType: "time", value: "12:30:00" },
-    { dataType: "boolean", value: "true" },
+    { dataType: "integer", value: "42", rawValueExpression: '("42", "42.0")' },
+    { dataType: "decimal", value: "88", rawValueExpression: '("88", "88.0")' },
+    {
+      dataType: "decimal",
+      value: "88.0",
+      rawValueExpression: '("88.0", "88")',
+    },
+    { dataType: "decimal", value: "42.5", rawValueExpression: '("42.5")' },
+    { dataType: "time", value: "12:30:00", rawValueExpression: '"12:30:00"' },
+    { dataType: "boolean", value: "true", rawValueExpression: '"true"' },
   ] as const;
 
-  for (const { dataType, value } of scalarPropertyCases) {
-    it(`compiles ${dataType} property value queries against rawValue and direct text`, () => {
+  for (const { dataType, value, rawValueExpression } of scalarPropertyCases) {
+    it(`compiles ${dataType} property value ${value} queries against every rawValue and own text spelling`, () => {
       const queryText = compiledQueryText({
         target: "property",
         propertyVariable: MEDIA_TYPE_UUID,
@@ -560,13 +570,16 @@ describe("property target queries", () => {
 
       expectContainsAll(queryText, [
         `cts:element-attribute-value-query(xs:QName("label"), xs:QName("uuid"), "${MEDIA_TYPE_UUID}")`,
-        `cts:element-attribute-value-query(xs:QName("value"), xs:QName("rawValue"), "${value}"`,
-        `cts:element-value-query(xs:QName("value"), "${value}"`,
+        `cts:element-attribute-value-query(xs:QName("value"), xs:QName("rawValue"), ${rawValueExpression},`,
+        `cts:element-value-query(xs:QName("value"), ${rawValueExpression},`,
+      ]);
+      expectContainsNone(queryText, [
+        'cts:element-query(xs:QName("value"), cts:element-value-query(xs:QName("value")',
       ]);
     });
   }
 
-  it("compiles date property value queries against rawValue and direct text", () => {
+  it("compiles date property value queries against rawValue", () => {
     const queryText = compiledQueryText({
       target: "property",
       propertyVariable: MEDIA_TYPE_UUID,
@@ -580,11 +593,10 @@ describe("property target queries", () => {
     expectContainsAll(queryText, [
       `cts:element-attribute-value-query(xs:QName("label"), xs:QName("uuid"), "${MEDIA_TYPE_UUID}")`,
       'cts:element-attribute-value-query(xs:QName("value"), xs:QName("rawValue"), "2025-03-21"',
-      'cts:element-value-query(xs:QName("value"), "2025-03-21"',
     ]);
   });
 
-  it("compiles dateTime property value queries against rawValue and direct text", () => {
+  it("compiles dateTime property value queries against rawValue", () => {
     const queryText = compiledQueryText({
       target: "property",
       propertyVariable: MEDIA_TYPE_UUID,
@@ -598,7 +610,6 @@ describe("property target queries", () => {
     expectContainsAll(queryText, [
       `cts:element-attribute-value-query(xs:QName("label"), xs:QName("uuid"), "${MEDIA_TYPE_UUID}")`,
       'cts:element-attribute-value-query(xs:QName("value"), xs:QName("rawValue"), "2025-03-21T10:00:00Z"',
-      'cts:element-value-query(xs:QName("value"), "2025-03-21T10:00:00Z"',
     ]);
   });
 

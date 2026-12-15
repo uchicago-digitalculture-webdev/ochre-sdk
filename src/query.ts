@@ -595,33 +595,26 @@ function buildValueContentExactInnerQuery(parameters: {
   });
 }
 
-function buildValueDirectTextInnerQuery(parameters: {
+function buildValueOwnTextQueryExpression(parameters: {
   value: QuerySearchValue;
   matchMode: QueryMatchMode;
   isCaseSensitive: boolean;
 }): string {
   const { value, matchMode, isCaseSensitive } = parameters;
-  const directTextQuery =
-    matchMode === "exact"
-      ? buildCtsElementValueQueryExpression({
-          elementName: "value",
-          value,
-          isCaseSensitive,
-        })
-      : buildCtsElementWordQueryExpression({
-          elementName: "value",
-          value,
-          matchMode,
-          isCaseSensitive,
-          queryFamily: "raw",
-        });
 
-  return buildAndCtsQueryExpressionInternal([
-    buildNotCtsQueryExpression(
-      buildNestedElementQuery(["content"], "cts:true-query()"),
-    ),
-    directTextQuery,
-  ]);
+  return matchMode === "exact"
+    ? buildCtsElementValueQueryExpression({
+        elementName: "value",
+        value,
+        isCaseSensitive,
+      })
+    : buildCtsElementWordQueryExpression({
+        elementName: "value",
+        value,
+        matchMode,
+        isCaseSensitive,
+        queryFamily: "raw",
+      });
 }
 
 function buildValueRawValueInnerQuery(parameters: {
@@ -735,7 +728,7 @@ function buildPropertyTextMatchQueryExpression(parameters: {
   valueFilters?: Array<string>;
   contentQueryExpression?: string;
   rawValueQueryExpression?: string;
-  bareValueQueryExpression?: string;
+  ownTextQueryExpression?: string;
 }): string {
   const {
     propertyVariable,
@@ -743,7 +736,7 @@ function buildPropertyTextMatchQueryExpression(parameters: {
     valueFilters = [],
     contentQueryExpression,
     rawValueQueryExpression,
-    bareValueQueryExpression,
+    ownTextQueryExpression,
   } = parameters;
   const letBindings: Array<string> = [];
   const valueMatchReferences: Array<string> = [];
@@ -756,11 +749,6 @@ function buildPropertyTextMatchQueryExpression(parameters: {
   if (rawValueQueryExpression != null) {
     letBindings.push(`let $rawValueQuery := ${rawValueQueryExpression}`);
     valueMatchReferences.push("$rawValueQuery");
-  }
-
-  if (bareValueQueryExpression != null) {
-    letBindings.push(`let $bareValueQuery := ${bareValueQueryExpression}`);
-    valueMatchReferences.push("$bareValueQuery");
   }
 
   const valueQueryExpressions = [...valueFilters];
@@ -787,12 +775,22 @@ function buildPropertyTextMatchQueryExpression(parameters: {
     );
   }
 
-  propertyQueryExpressions.push(
-    buildNestedElementQuery(
-      ["value"],
-      buildAndCtsQueryExpressionInternal(valueQueryExpressions),
-    ),
+  const valueQueryExpression = buildNestedElementQuery(
+    ["value"],
+    buildAndCtsQueryExpressionInternal(valueQueryExpressions),
   );
+
+  if (ownTextQueryExpression == null) {
+    propertyQueryExpressions.push(valueQueryExpression);
+  } else {
+    letBindings.push(`let $ownTextQuery := ${ownTextQueryExpression}`);
+    propertyQueryExpressions.push(
+      buildOrCtsQueryExpressionInternal([
+        valueQueryExpression,
+        "$ownTextQuery",
+      ]),
+    );
+  }
 
   const propertyQueryExpression = buildNestedElementQuery(
     ["properties", "property"],
@@ -859,7 +857,7 @@ function buildPropertyStringQueryExpression(parameters: {
       matchMode,
       isCaseSensitive,
     }),
-    bareValueQueryExpression: buildValueDirectTextInnerQuery({
+    ownTextQueryExpression: buildValueOwnTextQueryExpression({
       value,
       matchMode,
       isCaseSensitive,
@@ -867,9 +865,31 @@ function buildPropertyStringQueryExpression(parameters: {
   });
 }
 
+function numericSpellingsSearchValue(
+  value: QuerySearchValue,
+): QuerySearchValue {
+  const number = Number(value.text);
+
+  if (value.text.trim() === "" || !Number.isFinite(number)) {
+    return value;
+  }
+
+  const spellings = new Set([value.text, String(number)]);
+
+  if (Number.isSafeInteger(number)) {
+    spellings.add(`${String(number)}.0`);
+  }
+
+  return {
+    text: value.text,
+    expression: `(${Array.from(spellings, stringLiteral).join(", ")})`,
+  };
+}
+
 function buildPropertyScalarQueryExpression(parameters: {
   propertyVariable?: string;
   propertyRelation?: PropertyRelation;
+  dataType: "integer" | "decimal" | "time" | "boolean" | "date" | "dateTime";
   value: QuerySearchValue;
   matchMode: QueryMatchMode;
   isCaseSensitive: boolean;
@@ -877,21 +897,34 @@ function buildPropertyScalarQueryExpression(parameters: {
   const {
     propertyVariable,
     propertyRelation,
+    dataType,
     value,
     matchMode,
     isCaseSensitive,
   } = parameters;
+  const matchValue =
+    matchMode === "exact" && (dataType === "integer" || dataType === "decimal")
+      ? numericSpellingsSearchValue(value)
+      : value;
 
   return buildPropertyQueryExpression({
     propertyVariable,
     propertyRelation,
-    queryExpression: buildNestedElementQuery(
-      ["value"],
-      buildOrCtsQueryExpressionInternal([
-        buildValueRawValueInnerQuery({ value, matchMode, isCaseSensitive }),
-        buildValueDirectTextInnerQuery({ value, matchMode, isCaseSensitive }),
-      ]),
-    ),
+    queryExpression: buildOrCtsQueryExpressionInternal([
+      buildNestedElementQuery(
+        ["value"],
+        buildValueRawValueInnerQuery({
+          value: matchValue,
+          matchMode,
+          isCaseSensitive,
+        }),
+      ),
+      buildValueOwnTextQueryExpression({
+        value: matchValue,
+        matchMode,
+        isCaseSensitive,
+      }),
+    ]),
   });
 }
 
@@ -917,7 +950,7 @@ function buildPropertyAllQueryExpression(parameters: {
       matchMode,
       isCaseSensitive: query.isCaseSensitive,
     }),
-    bareValueQueryExpression: buildValueDirectTextInnerQuery({
+    ownTextQueryExpression: buildValueOwnTextQueryExpression({
       value,
       matchMode,
       isCaseSensitive: query.isCaseSensitive,
@@ -1326,6 +1359,7 @@ function buildLeafValueQueryExpression(parameters: {
           return buildPropertyScalarQueryExpression({
             propertyVariable: query.propertyVariable,
             propertyRelation: query.propertyRelation,
+            dataType: query.dataType,
             value,
             matchMode,
             isCaseSensitive: query.isCaseSensitive,
