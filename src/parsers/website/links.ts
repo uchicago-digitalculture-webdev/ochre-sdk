@@ -117,6 +117,7 @@ export function webImageFromLink<T extends ReadonlyArray<string>>(
   return {
     uuid: link.uuid,
     label: link.identification.label,
+    abbreviation: link.identification.abbreviation,
     description: link.description,
     width: image?.width ?? 0,
     height: image?.height ?? 0,

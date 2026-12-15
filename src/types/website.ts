@@ -525,7 +525,7 @@ export type WebElementComponent<T extends LanguageCodes = LanguageCodes> =
       isFullWidth: boolean;
       isFullHeight: boolean;
       imageQuality: "high" | "low";
-      captionSource: "name" | "abbreviation" | "description";
+      captionSources: Array<"name" | "abbreviation" | "description">;
       captionLayout: "top" | "bottom" | "inset" | "suppress";
       altTextSource: "name" | "abbreviation" | "description";
       isTransparentBackground: boolean;
@@ -638,6 +638,7 @@ Represents an image used in web elements
 export type WebImage<T extends LanguageCodes = LanguageCodes> = {
   uuid: string | null;
   label: MultilingualString<T> | null;
+  abbreviation: MultilingualString<T> | null;
   description: MultilingualString<T> | null;
   width: number;
   height: number;

@@ -907,7 +907,6 @@ const IMAGE_COMPONENT_DEFAULTS: Pick<
   | "captionLayout"
   | "isFullWidth"
   | "isFullHeight"
-  | "captionSource"
   | "altTextSource"
   | "isTransparentBackground"
   | "isCover"
@@ -917,11 +916,15 @@ const IMAGE_COMPONENT_DEFAULTS: Pick<
   captionLayout: "bottom",
   isFullWidth: true,
   isFullHeight: true,
-  captionSource: "name",
   altTextSource: "name",
   isTransparentBackground: false,
   isCover: false,
 };
+
+const IMAGE_CAPTION_SOURCES: Extract<
+  WebElementComponent,
+  { component: "image" }
+>["captionSources"] = ["name", "abbreviation", "description"];
 
 function parseImageComponent<T extends ReadonlyArray<string>>(
   parameters: WebElementComponentParameters<T>,
@@ -944,7 +947,6 @@ function parseImageComponent<T extends ReadonlyArray<string>>(
     captionLayout: "layout-caption",
     isFullWidth: "is-full-width",
     isFullHeight: "is-full-height",
-    captionSource: "source-caption",
     altTextSource: "alt-text-source",
     isTransparentBackground: "is-transparent",
     isCover: "is-cover",
@@ -955,11 +957,24 @@ function parseImageComponent<T extends ReadonlyArray<string>>(
     captionLayout,
     isFullWidth,
     isFullHeight,
-    captionSource,
     altTextSource,
     isTransparentBackground,
     isCover,
   } = properties;
+
+  const captionSourceValues = componentReader.stringValues("source-caption");
+  const captionSources: ImageComponent["captionSources"] =
+    IMAGE_CAPTION_SOURCES.filter((source) =>
+      captionSourceValues.includes(source),
+    ).toSorted(
+      (source, otherSource) =>
+        captionSourceValues.indexOf(source) -
+        captionSourceValues.indexOf(otherSource),
+    );
+
+  if (captionSources.length === 0) {
+    captionSources.push("name");
+  }
 
   const images: Array<WebImage<T>> = Array.from(websiteLinks, (link) =>
     webImageFromLink(link, imageQuality),
@@ -1001,7 +1016,7 @@ function parseImageComponent<T extends ReadonlyArray<string>>(
     isFullHeight,
     imageQuality,
     captionLayout,
-    captionSource,
+    captionSources,
     altTextSource,
     isTransparentBackground,
     isCover,

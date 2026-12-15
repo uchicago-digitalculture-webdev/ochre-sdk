@@ -170,7 +170,47 @@ describe("web element component parsers", () => {
     expect(component).toMatchObject({
       component: "image",
       images: [{ uuid: IMAGE_UUID, width: 120, height: 80, quality: "high" }],
+      captionSources: ["name"],
     });
+  });
+
+  it("reads every caption source in order, once each", () => {
+    const component = WEB_ELEMENT_COMPONENT_PARSERS.image(
+      parameters({
+        component: "image",
+        componentProperties: [
+          property("source-caption", "description"),
+          property("source-caption", "name"),
+          property("source-caption", "description"),
+          property("source-caption", "unknown"),
+        ],
+        links: {
+          resource: [
+            {
+              uuid: IMAGE_UUID,
+              type: "image",
+              identification: {
+                ...identification("Photo"),
+                abbreviation: {
+                  content: [{ lang: "eng", string: [{ payload: "Ph." }] }],
+                },
+              },
+              image: { width: 120, height: 80 },
+            },
+          ],
+        },
+      }),
+    );
+
+    expect(component).toMatchObject({
+      component: "image",
+      captionSources: ["description", "name"],
+    });
+    expect(
+      component.component === "image"
+        ? component.images[0]?.abbreviation?.getText("eng")
+        : null,
+    ).toBe("Ph.");
   });
 
   it("reads an index's tree link, variant, and display settings", () => {
