@@ -983,7 +983,7 @@ export class MultilingualString<
       {
         ...this._options,
         defaultLanguage: newAvailableLanguages.includes(
-          this._options.defaultLanguage as T[number],
+          this._options.defaultLanguage,
         )
           ? this._options.defaultLanguage
           : resolveDefaultLanguageOption(
