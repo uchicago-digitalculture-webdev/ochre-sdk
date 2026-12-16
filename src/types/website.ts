@@ -3,6 +3,7 @@ import type {
   Bibliography,
   Identification,
   ItemCategory,
+  ItemsContainer,
   LanguageCodes,
   License,
   Metadata,
@@ -411,9 +412,9 @@ export type WebElementComponent<T extends LanguageCodes = LanguageCodes> =
       href: string | null;
       prominentPropertyVariableUuid: string | null;
       filter: {
-        sidebarSort: "default" | "alphabetical";
-        isSidebarHelpTooltipsDisplayed: boolean;
-        isSidebarResultCountsDisplayed: boolean;
+        panelSort: "default" | "alphabetical";
+        isPanelHelpTooltipsDisplayed: boolean;
+        isPanelResultCountsDisplayed: boolean;
       };
       options: WebOptions<T>;
     }
@@ -460,6 +461,7 @@ export type WebElementComponent<T extends LanguageCodes = LanguageCodes> =
     }
   | {
       component: "collection";
+      container: ItemsContainer;
       linkUuids: Array<string>;
       displayedProperties: Array<{
         uuid: string;
@@ -473,6 +475,8 @@ export type WebElementComponent<T extends LanguageCodes = LanguageCodes> =
       /** The accepted variants in OCHRE order; the first is the default */
       variants: [WebCollectionVariant, ...Array<WebCollectionVariant>];
       paginationVariant: "default" | "numeric";
+      /** The page sizes offered per device; the first is the default, and none means the app's default */
+      pageSizes: Record<WebDevice, Array<number>>;
       loadingVariant: WebLoadingVariant;
       image: {
         layout: "top" | "bottom" | "start" | "end" | "thumbnail" | null;
@@ -494,15 +498,16 @@ export type WebElementComponent<T extends LanguageCodes = LanguageCodes> =
       isUsingQueryParams: boolean;
       isInteractive: boolean;
       filter: {
-        isSidebarDisplayed: boolean;
+        isPanelDisplayed: boolean;
+        panelPosition: "sidebar" | "top";
         isResultsBarDisplayed: boolean;
         isInputDisplayed: boolean;
         isMapDisplayed: boolean;
         isLimitedToInputFilter: boolean;
         isLimitedToLeafPropertyValues: boolean;
-        sidebarSort: "default" | "alphabetical";
-        isSidebarHelpTooltipsDisplayed: boolean;
-        isSidebarResultCountsDisplayed: boolean;
+        panelSort: "default" | "alphabetical";
+        isPanelHelpTooltipsDisplayed: boolean;
+        isPanelResultCountsDisplayed: boolean;
       };
       options: WebOptions<T>;
     }
@@ -542,11 +547,6 @@ export type WebElementComponent<T extends LanguageCodes = LanguageCodes> =
         isBackgroundImageDisplayed: boolean;
         isDocumentDisplayed: boolean;
       } | null;
-    }
-  | {
-      component: "image-gallery";
-      linkUuid: string;
-      isFilterInputDisplayed: boolean;
     }
   | {
       component: "map";
@@ -592,7 +592,7 @@ export type WebElementComponent<T extends LanguageCodes = LanguageCodes> =
         Partial<
           Omit<
             Extract<WebElementComponent<T>, { component: "collection" }>,
-            "component" | "linkUuids" | "options" | "image"
+            "component" | "container" | "linkUuids" | "options" | "image"
           > & {
             image: Partial<
               Extract<

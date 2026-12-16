@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { fetchGallery } from "#/fetchers/gallery.js";
 import { fetchItemChildren } from "#/fetchers/item-children.js";
 import { fetchItemHasOcr } from "#/fetchers/item-has-ocr.js";
 import { fetchItemLinks } from "#/fetchers/item-links.js";
 import { fetchItemOcrData } from "#/fetchers/item-ocr-data.js";
 import { fetchItem } from "#/fetchers/item.js";
-import { fetchTreeIndex } from "#/fetchers/tree/tree-index.js";
+import { fetchTreeIndex } from "#/fetchers/tree-index.js";
 import { fetchWebsiteMetadata } from "#/fetchers/website-metadata.js";
 import { ochreFixtureFetch } from "#/fixtures.js";
 
@@ -63,32 +62,6 @@ describe("fetchItemChildren", () => {
 
     expect(result.error).toBeNull();
     expect(result.items?.[0]?.uuid).toBe(CHILD_UUID);
-    expect(mock.requests[0]!.body).toContain(ITEM_UUID);
-  });
-});
-
-describe("fetchGallery", () => {
-  it("parses a gallery projection and posts the project abbreviation", async () => {
-    const mock = ochreFixtureFetch(
-      ochre(`<gallery maxLength="1">
-  <project uuid="${ITEM_UUID}">
-    <identification><label><content lang="eng"><string>Project</string></content></label></identification>
-  </project>
-  <item uuid="${ITEM_UUID}" category="resource">
-    <identification><label><content lang="eng"><string>Item</string></content></label></identification>
-  </item>
-  ${linkedResourceXML("Gallery resource")}
-</gallery>`),
-    );
-
-    const result = await fetchGallery(
-      { uuid: ITEM_UUID, page: 1, perPage: 10 },
-      { fetch: mock.fetch },
-    );
-
-    expect(result.error).toBeNull();
-    expect(result.gallery?.resources[0]?.uuid).toBe(CHILD_UUID);
-    expect(result.gallery?.maxLength).toBe(1);
     expect(mock.requests[0]!.body).toContain(ITEM_UUID);
   });
 });

@@ -23,7 +23,6 @@ import type {
   DownloadOption,
   EpigraphicUnit,
   Event,
-  Gallery,
   Heading,
   HeadingItemCategory,
   Identification,
@@ -90,7 +89,6 @@ import type {
   XMLDownloadOptions,
   XMLEpigraphicUnit,
   XMLEvent,
-  XMLGalleryData,
   XMLHeading,
   XMLIdentification,
   XMLImage,
@@ -2774,27 +2772,6 @@ export function parseSetItems<
   ) as Array<
     SetItem<SetItemCategoryFromCategories<TContainedItemCategories>, T>
   >;
-}
-
-export function parseGallery<T extends ReadonlyArray<string>>(
-  rawData: XMLGalleryData,
-  options: ParserOptions<T>,
-): Gallery<T> {
-  const gallery = rawData.result.ochre.gallery;
-  const resources: Array<Resource<T, "embedded">> = Array.from(
-    gallery.resource ?? [],
-    (resource) => parseResource(resource, options),
-  );
-
-  return {
-    identification: parseIdentification(gallery.item.identification, options),
-    projectIdentification: parseIdentification(
-      gallery.project.identification,
-      options,
-    ),
-    resources,
-    maxLength: gallery.maxLength,
-  };
 }
 
 export function parseItem<

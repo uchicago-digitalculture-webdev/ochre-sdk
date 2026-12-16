@@ -3,6 +3,7 @@
 import * as v from "valibot";
 import type { OchreRequestOptions } from "#/fetchers/request.js";
 import type {
+  ItemsContainer,
   PropertyRelation,
   PropertyValueQueryItem,
   Query,
@@ -19,7 +20,7 @@ import {
   getItemFilterQueries,
   getPropertyFacetSelectors,
 } from "#/query.js";
-import { setPropertyValuesParametersSchema } from "#/schemas.js";
+import { propertyValuesParametersSchema } from "#/schemas.js";
 import { stringLiteral } from "#/xquery.js";
 
 type ParsedPropertyValueItem = PropertyValueQueryItem & {
@@ -285,7 +286,8 @@ const responseSchema = v.object({
 /**
 Build an XQuery string to fetch property values from the OCHRE API
 @param parameters - The parameters for the fetch
-@param parameters.setScopeUuids - An array of set scope UUIDs to filter by
+@param parameters.container - Whether the scope UUIDs name Sets or Trees
+@param parameters.scopeUuids - The container UUIDs to search within
 @param parameters.belongsToCollectionScopeUuids - An array of collection scope UUIDs to filter by
 @param parameters.queries - Recursive query tree used to filter matching items
 @param parameters.propertyFacetSelectors - Property variable/relation selectors to aggregate, if any
@@ -297,7 +299,8 @@ Build an XQuery string to fetch property values from the OCHRE API
 @returns An XQuery string
 */
 function buildXQuery(parameters: {
-  setScopeUuids: Array<string>;
+  container: ItemsContainer;
+  scopeUuids: Array<string>;
   belongsToCollectionScopeUuids: Array<string>;
   queries: Query | null;
   propertyFacetSelectors: Array<PropertyFacetSelector>;
@@ -306,7 +309,8 @@ function buildXQuery(parameters: {
   language: string;
 }): string {
   const {
-    setScopeUuids,
+    container,
+    scopeUuids,
     belongsToCollectionScopeUuids,
     queries,
     propertyFacetSelectors,
@@ -546,8 +550,8 @@ let $${attributeType}-values :=
   }
 
   const xquery = compileContainerItemsQuery({
-    container: "set",
-    scopeUuids: setScopeUuids,
+    container,
+    scopeUuids,
     belongsToCollectionScopeUuids,
     queries: getItemFilterQueries(queries),
     declarations: xqueryDeclarations,
@@ -673,10 +677,11 @@ function collectAttributeValues(
 }
 
 /**
-Fetches and parses Set property values from the OCHRE API
+Fetches and parses the property values of the items a Set or a Tree holds
 
 @param parameters - The parameters for the fetch
-@param parameters.setScopeUuids - An array of set scope UUIDs to filter by
+@param parameters.container - Whether the scope UUIDs name Sets or Trees
+@param parameters.scopeUuids - The container UUIDs to search within
 @param parameters.queries - Recursive query tree used to filter matching items
 @param parameters.attributes - Whether to return values for bibliographies and periods
 @param parameters.attributes.bibliographies - Whether to return values for bibliographies
@@ -685,12 +690,13 @@ Fetches and parses Set property values from the OCHRE API
 @param parameters.language - Language of the text value, bibliography, and period labels that facets are keyed by (defaults to `"eng"`)
 @param options - Options for the fetch
 @param options.fetch - The fetch function to use
-@returns Parsed Set property values and requested attribute values.
+@returns Parsed property values and requested attribute values.
 Returns empty arrays/objects when no matches are found, and null outputs on fetch/parse errors.
 */
-export async function fetchSetPropertyValues(
+export async function fetchPropertyValues(
   parameters: {
-    setScopeUuids: Array<string>;
+    container: ItemsContainer;
+    scopeUuids: Array<string>;
     queries?: Query | null;
     attributes?: { bibliographies: boolean; periods: boolean };
     isLimitedToLeafPropertyValues?: boolean;
@@ -721,13 +727,14 @@ export async function fetchSetPropertyValues(
 > {
   try {
     const {
-      setScopeUuids,
+      container,
+      scopeUuids,
       belongsToCollectionScopeUuids,
       queries,
       attributes,
       isLimitedToLeafPropertyValues,
       language,
-    } = v.parse(setPropertyValuesParametersSchema, parameters);
+    } = v.parse(propertyValuesParametersSchema, parameters);
     const propertyFacetSelectors = getPropertyFacetSelectors(queries);
 
     if (
@@ -745,7 +752,8 @@ export async function fetchSetPropertyValues(
     }
 
     const xquery = buildXQuery({
-      setScopeUuids,
+      container,
+      scopeUuids,
       belongsToCollectionScopeUuids,
       queries,
       propertyFacetSelectors,
@@ -757,7 +765,7 @@ export async function fetchSetPropertyValues(
     const output = await requestOchre({
       xquery,
       schema: responseSchema,
-      label: "OCHRE Set property values",
+      label: `OCHRE ${container === "set" ? "Set" : "Tree"} property values`,
       options,
     });
 

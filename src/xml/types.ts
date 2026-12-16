@@ -871,27 +871,6 @@ export type XMLItemLinksData = {
   result: { ochre: { payload?: string; items?: XMLItemLinks } };
 };
 
-export type XMLGallery = {
-  payload?: string;
-  project: {
-    uuid?: string;
-    identification: XMLIdentification;
-    dateFormat?: string;
-    page?: "item" | "entry";
-  };
-  item: {
-    uuid?: string;
-    identification: XMLIdentification;
-    category?: XMLItemCategory;
-    type?: string;
-    maxLength?: number;
-  };
-  resource?: Array<XMLResource>;
-  maxLength: number;
-};
-
-export type XMLGalleryData = { result: { ochre: { gallery: XMLGallery } } };
-
 export type XMLTreeIndexElementName = Exclude<XMLItemCategory, "tree">;
 
 export type XMLTreeIndexEntry =

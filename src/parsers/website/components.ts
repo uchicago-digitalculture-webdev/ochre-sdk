@@ -5,6 +5,7 @@ import type { WebsitePageSlugs } from "#/parsers/website/slug.js";
 import type {
   Identification,
   ItemLinks,
+  ItemsContainer,
   PropertyValueContent,
   SimplifiedProperty,
 } from "#/types/index.js";
@@ -63,6 +64,7 @@ Default values for a collection's display properties, shared between the
 const COLLECTION_PROPERTY_DEFAULTS = {
   variants: ["slide"],
   paginationVariant: "default",
+  pageSizes: { desktop: [], tablet: [], mobile: [] },
   loadingVariant: "skeleton",
   minimumColumnCount: null,
   maximumColumnCount: null,
@@ -112,6 +114,45 @@ function parseCollectionVariants<T extends ReadonlyArray<string>>(
   return defaultVariant == null ? null : [defaultVariant, ...otherVariants];
 }
 
+const MAXIMUM_PAGE_SIZE = 200;
+
+function readPageSizes<T extends ReadonlyArray<string>>(
+  reader: WebsitePresentationReader<T>,
+): Array<number> {
+  return [
+    ...new Set(
+      reader
+        .numberValues("page-size")
+        .filter(
+          (size) =>
+            Number.isSafeInteger(size) && size > 0 && size <= MAXIMUM_PAGE_SIZE,
+        ),
+    ),
+  ];
+}
+
+/**
+Reads the page sizes a collection offers on each device. Tablet and mobile
+take their own overwrite's sizes when set and the base sizes otherwise.
+Returns `null` when no device sets any.
+*/
+function parseCollectionPageSizes<T extends ReadonlyArray<string>>(
+  reader: WebsitePresentationReader<T>,
+): CollectionComponent<T>["pageSizes"] | null {
+  const desktop = readPageSizes(reader);
+  const tablet = readPageSizes(reader.nested("overwrite-tablet"));
+  const mobile = readPageSizes(reader.nested("overwrite-mobile"));
+  if (desktop.length === 0 && tablet.length === 0 && mobile.length === 0) {
+    return null;
+  }
+
+  return {
+    desktop,
+    tablet: tablet.length > 0 ? tablet : desktop,
+    mobile: mobile.length > 0 ? mobile : desktop,
+  };
+}
+
 /**
 Reads the collection display properties explicitly set on a reader, omitting
 any that are unset. The "collection" component merges these over
@@ -151,6 +192,10 @@ function parseCollectionPropertyOverrides<T extends ReadonlyArray<string>>(
     overrides.variants = variants;
   }
   read("paginationVariant", "pagination-variant");
+  const pageSizes = parseCollectionPageSizes(reader);
+  if (pageSizes != null) {
+    overrides.pageSizes = pageSizes;
+  }
   read("loadingVariant", "loading-variant");
   read("minimumColumnCount", "minimum-column-count");
   read("maximumColumnCount", "maximum-column-count");
@@ -366,9 +411,9 @@ const ADVANCED_SEARCH_FILTER_DEFAULTS: Extract<
   WebElementComponent,
   { component: "advanced-search" }
 >["filter"] = {
-  sidebarSort: "default",
-  isSidebarHelpTooltipsDisplayed: true,
-  isSidebarResultCountsDisplayed: true,
+  panelSort: "default",
+  isPanelHelpTooltipsDisplayed: true,
+  isPanelResultCountsDisplayed: true,
 };
 
 function parseAdvancedSearchComponent<T extends ReadonlyArray<string>>(
@@ -420,9 +465,9 @@ function parseAdvancedSearchComponent<T extends ReadonlyArray<string>>(
 
   const filter = { ...ADVANCED_SEARCH_FILTER_DEFAULTS };
   componentReader.readAll(filter, {
-    sidebarSort: "filter-sidebar-sort",
-    isSidebarHelpTooltipsDisplayed: "filter-sidebar-help-tooltips-displayed",
-    isSidebarResultCountsDisplayed: "filter-sidebar-result-counts-displayed",
+    panelSort: "filter-panel-sort",
+    isPanelHelpTooltipsDisplayed: "filter-panel-help-tooltips-displayed",
+    isPanelResultCountsDisplayed: "filter-panel-result-counts-displayed",
   });
 
   return {
@@ -721,10 +766,11 @@ const COLLECTION_FILTER_DEFAULTS: Extract<
   isMapDisplayed: false,
   isLimitedToInputFilter: false,
   isLimitedToLeafPropertyValues: false,
-  isSidebarDisplayed: false,
-  sidebarSort: "default",
-  isSidebarHelpTooltipsDisplayed: true,
-  isSidebarResultCountsDisplayed: true,
+  isPanelDisplayed: false,
+  panelPosition: "sidebar",
+  panelSort: "default",
+  isPanelHelpTooltipsDisplayed: true,
+  isPanelResultCountsDisplayed: true,
 };
 
 function parseCollectionComponent<T extends ReadonlyArray<string>>(
@@ -739,10 +785,24 @@ function parseCollectionComponent<T extends ReadonlyArray<string>>(
   } = parameters;
 
   const setLinks = getWebsiteLinks(websiteLinks, "set");
-  if (setLinks.length === 0) {
+  const treeLinks = getWebsiteLinks(websiteLinks, "tree");
+  if (setLinks.length > 0 && treeLinks.length > 0) {
     throw new Error(
       formatComponentError(
-        "Set links not found",
+        "Set and Tree links cannot be mixed",
+        "collection",
+        elementResource,
+      ),
+      { cause: componentProperty },
+    );
+  }
+
+  const container: ItemsContainer = treeLinks.length > 0 ? "tree" : "set";
+  const containerLinks = container === "tree" ? treeLinks : setLinks;
+  if (containerLinks.length === 0) {
+    throw new Error(
+      formatComponentError(
+        "Set or Tree links not found",
         "collection",
         elementResource,
       ),
@@ -757,10 +817,11 @@ function parseCollectionComponent<T extends ReadonlyArray<string>>(
     isMapDisplayed: "filter-map-displayed",
     isLimitedToInputFilter: "filter-limit-to-input-filter",
     isLimitedToLeafPropertyValues: "filter-limit-to-leaf-property-values",
-    isSidebarDisplayed: "filter-sidebar-displayed",
-    sidebarSort: "filter-sidebar-sort",
-    isSidebarHelpTooltipsDisplayed: "filter-sidebar-help-tooltips-displayed",
-    isSidebarResultCountsDisplayed: "filter-sidebar-result-counts-displayed",
+    isPanelDisplayed: "filter-panel-displayed",
+    panelPosition: "filter-panel-position",
+    panelSort: "filter-panel-sort",
+    isPanelHelpTooltipsDisplayed: "filter-panel-help-tooltips-displayed",
+    isPanelResultCountsDisplayed: "filter-panel-result-counts-displayed",
   });
 
   const componentOptions = parseWebsiteOptions(
@@ -772,7 +833,8 @@ function parseCollectionComponent<T extends ReadonlyArray<string>>(
 
   return {
     component: "collection",
-    linkUuids: setLinks.map((link) => link.uuid),
+    container,
+    linkUuids: containerLinks.map((link) => link.uuid),
     displayedProperties: parseUsedProperties(componentReader),
     relations: parseCollectionRelations(componentReader),
     ...COLLECTION_PROPERTY_DEFAULTS,
@@ -1024,42 +1086,6 @@ function parseImageComponent<T extends ReadonlyArray<string>>(
     isCover,
     carouselOptions,
     heroOptions,
-  };
-}
-
-function parseImageGalleryComponent<T extends ReadonlyArray<string>>(
-  parameters: WebElementComponentParameters<T>,
-): WebElementComponent<T> {
-  const { componentProperty, componentReader, elementResource, websiteLinks } =
-    parameters;
-
-  type ImageGalleryComponent = Extract<
-    WebElementComponent<T>,
-    { component: "image-gallery" }
-  >;
-  const galleryLink = findWebsiteLinkByCategories(websiteLinks, [
-    "set",
-    "tree",
-  ]);
-  if (galleryLink == null) {
-    throw new Error(
-      formatComponentError(
-        "Image gallery link not found",
-        "image-gallery",
-        elementResource,
-      ),
-      { cause: componentProperty },
-    );
-  }
-
-  const isFilterInputDisplayed = componentReader.valueOr<
-    ImageGalleryComponent["isFilterInputDisplayed"]
-  >("filter-input-displayed", true);
-
-  return {
-    component: "image-gallery",
-    linkUuid: galleryLink.uuid,
-    isFilterInputDisplayed,
   };
 }
 
@@ -1606,7 +1632,6 @@ export const WEB_ELEMENT_COMPONENT_PARSERS = {
   iframe: parseIframeComponent,
   "iiif-viewer": parseIiifViewerComponent,
   image: parseImageComponent,
-  "image-gallery": parseImageGalleryComponent,
   index: parseIndexComponent,
   map: parseMapComponent,
   query: parseQueryComponent,

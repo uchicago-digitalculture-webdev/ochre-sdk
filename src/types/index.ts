@@ -59,6 +59,17 @@ The category of items in a Set
 */
 export type SetItemCategory = ItemCategory;
 
+/**
+The kind of item that holds the items a collection lists
+*/
+export type ItemsContainer = "set" | "tree";
+
+/**
+The category of items a container holds
+*/
+export type ItemsContainerCategory<U extends ItemsContainer = ItemsContainer> =
+  U extends "tree" ? TreeItemCategory : SetItemCategory;
+
 export type ItemCategoryOption<U extends ItemCategory = ItemCategory> =
   | U
   | ReadonlyArray<U>;
@@ -1437,16 +1448,6 @@ export type Section<T extends LanguageCodes = LanguageCodes> = {
   publicationDateTime: Date | null;
   identification: Identification<T>;
   project: { identification: Identification<T> } | null;
-};
-
-/**
-Represents a gallery with its identification, project identification, resources and max length
-*/
-export type Gallery<T extends LanguageCodes = LanguageCodes> = {
-  identification: Identification<T>;
-  projectIdentification: Identification<T>;
-  resources: Array<Resource<T, "embedded">>;
-  maxLength: number;
 };
 
 /**

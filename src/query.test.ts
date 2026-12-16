@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Query, SetItemsSort } from "#/types/index.js";
-import { fetchSetItems } from "#/fetchers/set/items.js";
-import { fetchSetPropertyValues } from "#/fetchers/set/property-values.js";
+import { fetchItems } from "#/fetchers/items.js";
+import { fetchPropertyValues } from "#/fetchers/property-values.js";
 import {
   buildBelongsToCollectionQueryExpression,
   buildQueryPlan,
@@ -66,7 +66,8 @@ function countOccurrences(value: string, search: string): number {
 }
 
 async function captureSetItemsQuery(parameters: {
-  setScopeUuids: Array<string>;
+  container: "set" | "tree";
+  scopeUuids: Array<string>;
   queries?: Query | null;
   sort?: SetItemsSort;
   page: number;
@@ -74,7 +75,7 @@ async function captureSetItemsQuery(parameters: {
 }): Promise<string> {
   let postedBody = "";
 
-  await fetchSetItems(parameters, undefined, {
+  await fetchItems(parameters, undefined, {
     fetch: async (_input, init) => {
       postedBody = String(init?.body ?? "");
 
@@ -88,14 +89,15 @@ async function captureSetItemsQuery(parameters: {
 }
 
 async function captureSetPropertyValuesQuery(parameters: {
-  setScopeUuids: Array<string>;
+  container: "set" | "tree";
+  scopeUuids: Array<string>;
   queries?: Query | null;
   attributes?: { bibliographies: boolean; periods: boolean };
   isLimitedToLeafPropertyValues?: boolean;
 }): Promise<string> {
   let postedBody = "";
 
-  await fetchSetPropertyValues(parameters, {
+  await fetchPropertyValues(parameters, {
     fetch: async (_input, init) => {
       postedBody = String(init?.body ?? "");
 
@@ -385,7 +387,8 @@ describe("ocr target queries", () => {
 
   it("keeps OCR filters when compiling property value facets", async () => {
     const postedBody = await captureSetPropertyValuesQuery({
-      setScopeUuids: [SET_UUID],
+      container: "set",
+      scopeUuids: [SET_UUID],
       queries: {
         and: [
           ocrQuery,
@@ -831,10 +834,11 @@ describe("query groups", () => {
   });
 });
 
-describe("fetchSetItems query assembly", () => {
+describe("fetchItems query assembly", () => {
   it("compiles a standalone exact string property filter as an indexed CTS query", async () => {
     const postedBody = await captureSetItemsQuery({
-      setScopeUuids: [SET_UUID],
+      container: "set",
+      scopeUuids: [SET_UUID],
       queries: {
         target: "property",
         propertyVariable: LOCI_VERTICAL_RELATION_UUID,
@@ -863,7 +867,8 @@ describe("fetchSetItems query assembly", () => {
 
   it("compiles AND groups with exact string properties entirely through CTS", async () => {
     const postedBody = await captureSetItemsQuery({
-      setScopeUuids: [SET_UUID],
+      container: "set",
+      scopeUuids: [SET_UUID],
       queries: {
         and: [
           {
@@ -902,7 +907,8 @@ describe("fetchSetItems query assembly", () => {
 
   it("compiles OR groups with exact string properties through CTS, not XPath extraction", async () => {
     const postedBody = await captureSetItemsQuery({
-      setScopeUuids: [SET_UUID],
+      container: "set",
+      scopeUuids: [SET_UUID],
       queries: {
         or: [
           {
@@ -937,7 +943,8 @@ describe("fetchSetItems query assembly", () => {
 
   it("compiles a text OR AND-ed with an exact-property OR (search box + multi-select facet) through CTS", async () => {
     const postedBody = await captureSetItemsQuery({
-      setScopeUuids: [SET_UUID],
+      container: "set",
+      scopeUuids: [SET_UUID],
       queries: {
         and: [
           {
@@ -997,7 +1004,8 @@ describe("fetchSetItems query assembly", () => {
 
   it("compiles title sort and pagination", async () => {
     const postedBody = await captureSetItemsQuery({
-      setScopeUuids: [SET_UUID],
+      container: "set",
+      scopeUuids: [SET_UUID],
       queries: null,
       sort: { target: "title", direction: "desc", language: "eng" },
       page: 2,
@@ -1013,7 +1021,8 @@ describe("fetchSetItems query assembly", () => {
 
   it("compiles typed propertyValue sort keys", async () => {
     const postedBody = await captureSetItemsQuery({
-      setScopeUuids: [SET_UUID],
+      container: "set",
+      scopeUuids: [SET_UUID],
       queries: null,
       sort: {
         target: "propertyValue",
@@ -1033,12 +1042,12 @@ describe("fetchSetItems query assembly", () => {
   });
 });
 
-describe("fetchSetPropertyValues query assembly", () => {
+describe("fetchPropertyValues query assembly", () => {
   it("returns early without posting a query when no facets or attributes are requested", async () => {
     let didFetch = false;
 
-    const result = await fetchSetPropertyValues(
-      { setScopeUuids: [SET_UUID], queries: null },
+    const result = await fetchPropertyValues(
+      { container: "set", scopeUuids: [SET_UUID], queries: null },
       {
         fetch: async () => {
           didFetch = true;
@@ -1055,7 +1064,8 @@ describe("fetchSetPropertyValues query assembly", () => {
 
   it("keeps relation filters in property facet selectors", async () => {
     const postedBody = await captureSetPropertyValuesQuery({
-      setScopeUuids: [SET_UUID],
+      container: "set",
+      scopeUuids: [SET_UUID],
       queries: {
         or: [
           {
@@ -1090,7 +1100,8 @@ describe("fetchSetPropertyValues query assembly", () => {
 
   it("filters items when property value queries also include a value", async () => {
     const postedBody = await captureSetPropertyValuesQuery({
-      setScopeUuids: [SET_UUID],
+      container: "set",
+      scopeUuids: [SET_UUID],
       queries: {
         target: "property",
         propertyVariable: LOCI_VERTICAL_RELATION_UUID,
@@ -1113,7 +1124,8 @@ describe("fetchSetPropertyValues query assembly", () => {
 
   it("limits property value aggregation to leaf values when requested", async () => {
     const postedBody = await captureSetPropertyValuesQuery({
-      setScopeUuids: [SET_UUID],
+      container: "set",
+      scopeUuids: [SET_UUID],
       queries: {
         target: "property",
         propertyVariable: MEDIA_TYPE_UUID,
@@ -1130,7 +1142,8 @@ describe("fetchSetPropertyValues query assembly", () => {
 
   it("compiles requested bibliography and period attribute facets", async () => {
     const postedBody = await captureSetPropertyValuesQuery({
-      setScopeUuids: [SET_UUID],
+      container: "set",
+      scopeUuids: [SET_UUID],
       queries: null,
       attributes: { bibliographies: true, periods: true },
     });

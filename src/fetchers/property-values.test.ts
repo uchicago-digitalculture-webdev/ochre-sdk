@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { fetchSetPropertyValues } from "#/fetchers/set/property-values.js";
+import { fetchPropertyValues } from "#/fetchers/property-values.js";
 
 const UCHICAGO_NODE_SET_SCOPE_UUIDS = [
   "10268bd8-5e97-4f8c-b3f7-89d85d93a776",
@@ -134,8 +134,9 @@ function buildUchicagoNodeItemSearchQuery(value: string) {
 }
 
 it("should fetch idalion Set 'Object register' property values", async () => {
-  const { propertyValues } = await fetchSetPropertyValues({
-    setScopeUuids: ["23d13357-408b-4980-8962-8c8e876a2188"],
+  const { propertyValues } = await fetchPropertyValues({
+    container: "set",
+    scopeUuids: ["23d13357-408b-4980-8962-8c8e876a2188"],
     queries: {
       or: [
         {
@@ -359,8 +360,9 @@ it("should fetch idalion Set 'Object register' property values", async () => {
 });
 
 it("should fetch uchicago-node Set property values for wildcard query: 'cat*'", async () => {
-  const { propertyValues } = await fetchSetPropertyValues({
-    setScopeUuids: [...UCHICAGO_NODE_SET_SCOPE_UUIDS],
+  const { propertyValues } = await fetchPropertyValues({
+    container: "set",
+    scopeUuids: [...UCHICAGO_NODE_SET_SCOPE_UUIDS],
     queries: {
       and: [
         buildUchicagoNodePropertyValueSelectionQuery(),
@@ -375,8 +377,9 @@ it("should fetch uchicago-node Set property values for wildcard query: 'cat*'", 
 });
 
 it("should fetch uchicago-node Set 'Search' property values", async () => {
-  const { propertyValues } = await fetchSetPropertyValues({
-    setScopeUuids: [...UCHICAGO_NODE_SET_SCOPE_UUIDS],
+  const { propertyValues } = await fetchPropertyValues({
+    container: "set",
+    scopeUuids: [...UCHICAGO_NODE_SET_SCOPE_UUIDS],
     queries: {
       and: [
         buildUchicagoNodePropertyValueSelectionQuery(),
@@ -391,8 +394,9 @@ it("should fetch uchicago-node Set 'Search' property values", async () => {
 });
 
 it("should fetch sosc-core-at-smart Set 'Wise to Power Collection' attribute values", async () => {
-  const { attributeValues } = await fetchSetPropertyValues({
-    setScopeUuids: ["16f5a39a-47b9-492d-9f9c-b7e4ec4156b6"],
+  const { attributeValues } = await fetchPropertyValues({
+    container: "set",
+    scopeUuids: ["16f5a39a-47b9-492d-9f9c-b7e4ec4156b6"],
     queries: null,
     attributes: { bibliographies: true, periods: true },
     isLimitedToLeafPropertyValues: false,

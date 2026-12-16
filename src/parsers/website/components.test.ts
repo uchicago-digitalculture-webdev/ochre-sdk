@@ -91,6 +91,13 @@ function parameters(options: {
   };
 }
 
+function pageSizes(...sizes: Array<string>): XMLSimplifiedProperty {
+  return {
+    label: { payload: "page-size", uuid: LABEL_UUID },
+    value: sizes.map((size) => ({ payload: size, dataType: "integer" })),
+  };
+}
+
 describe("web element component parsers", () => {
   it("reads a flat component from its defaults table", () => {
     const component = WEB_ELEMENT_COMPONENT_PARSERS["empty-space"](
@@ -253,6 +260,126 @@ describe("web element component parsers", () => {
     });
   });
 
+  it("reads a collection's container from its Set or Tree links", () => {
+    const set = { uuid: PAGE_UUID, identification: identification("Set") };
+    const tree = { uuid: IMAGE_UUID, identification: identification("Tree") };
+
+    expect(
+      WEB_ELEMENT_COMPONENT_PARSERS.collection(
+        parameters({ component: "collection", links: { set: [set] } }),
+      ),
+    ).toMatchObject({ container: "set", linkUuids: [PAGE_UUID] });
+
+    expect(
+      WEB_ELEMENT_COMPONENT_PARSERS.collection(
+        parameters({ component: "collection", links: { tree: [tree] } }),
+      ),
+    ).toMatchObject({ container: "tree", linkUuids: [IMAGE_UUID] });
+
+    expect(() =>
+      WEB_ELEMENT_COMPONENT_PARSERS.collection(
+        parameters({
+          component: "collection",
+          links: { set: [set], tree: [tree] },
+        }),
+      ),
+    ).toThrow("Set and Tree links cannot be mixed");
+
+    expect(() =>
+      WEB_ELEMENT_COMPONENT_PARSERS.collection(
+        parameters({ component: "collection" }),
+      ),
+    ).toThrow("Set or Tree links not found");
+  });
+
+  it("reads a collection's filter panel settings", () => {
+    const links = {
+      set: [{ uuid: PAGE_UUID, identification: identification("Set") }],
+    };
+
+    expect(
+      WEB_ELEMENT_COMPONENT_PARSERS.collection(
+        parameters({ component: "collection", links }),
+      ),
+    ).toMatchObject({
+      filter: {
+        isPanelDisplayed: false,
+        panelPosition: "sidebar",
+        panelSort: "default",
+      },
+    });
+
+    expect(
+      WEB_ELEMENT_COMPONENT_PARSERS.collection(
+        parameters({
+          component: "collection",
+          componentProperties: [
+            property("filter-panel-displayed", {
+              payload: "true",
+              dataType: "boolean",
+            }),
+            property("filter-panel-position", "top"),
+            property("filter-panel-sort", "alphabetical"),
+            property("filter-panel-result-counts-displayed", {
+              payload: "false",
+              dataType: "boolean",
+            }),
+          ],
+          links,
+        }),
+      ),
+    ).toMatchObject({
+      filter: {
+        isPanelDisplayed: true,
+        panelPosition: "top",
+        panelSort: "alphabetical",
+        isPanelHelpTooltipsDisplayed: true,
+        isPanelResultCountsDisplayed: false,
+      },
+    });
+  });
+
+  it("reads a collection's page sizes per device", () => {
+    const links = {
+      set: [{ uuid: PAGE_UUID, identification: identification("Set") }],
+    };
+
+    function collection(componentProperties: Array<XMLSimplifiedProperty>) {
+      return WEB_ELEMENT_COMPONENT_PARSERS.collection(
+        parameters({ component: "collection", componentProperties, links }),
+      );
+    }
+
+    expect(collection([])).toMatchObject({
+      pageSizes: { desktop: [], tablet: [], mobile: [] },
+    });
+
+    expect(
+      collection([pageSizes("24", "12", "24", "0", "1000", "48")]),
+    ).toMatchObject({
+      pageSizes: {
+        desktop: [24, 12, 48],
+        tablet: [24, 12, 48],
+        mobile: [24, 12, 48],
+      },
+    });
+
+    expect(
+      collection([
+        pageSizes("48", "96"),
+        property("overwrite-mobile", "collection", [pageSizes("8")]),
+      ]),
+    ).toMatchObject({
+      pageSizes: { desktop: [48, 96], tablet: [48, 96], mobile: [8] },
+    });
+
+    expect(
+      collection([
+        property("overwrite-tablet", "collection", [pageSizes("16")]),
+      ]),
+    ).toMatchObject({ pageSizes: { desktop: [], tablet: [16], mobile: [] } });
+  });
+
   it("reads an index's tree link, variant, and display settings", () => {
     const component = WEB_ELEMENT_COMPONENT_PARSERS.index(
       parameters({
@@ -310,7 +437,7 @@ describe("web element component parsers", () => {
       WEB_ELEMENT_COMPONENT_PARSERS,
     ) as Array<WebElementComponent["component"]>;
 
-    expect(componentNames).toHaveLength(22);
+    expect(componentNames).toHaveLength(21);
   });
 });
 

@@ -1,4 +1,5 @@
 import type {
+  ItemsContainer,
   PropertyRelation,
   Query,
   QueryGroup,
@@ -2174,7 +2175,10 @@ const ITEMS_CONTAINERS = {
     itemsExpression:
       "doc()/ochre/tree[@uuid = $treeScopeUuids]/items/descendant::*[not(self::heading)][parent::items or parent::heading]",
   },
-} as const;
+} as const satisfies Record<
+  ItemsContainer,
+  { scopeVariable: string; itemsExpression: string }
+>;
 
 /**
 Compile a query tree into the clauses that bind the matching Set items
@@ -2265,8 +2269,6 @@ export function buildQueryPlan(parameters: {
 /**
 The OCHRE item containers a paginated item query can run over
 */
-export type ItemsContainer = keyof typeof ITEMS_CONTAINERS;
-
 /**
 Compile an item query over a Set or a Tree into a complete XQuery document
 

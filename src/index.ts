@@ -1,16 +1,14 @@
 export { DEFAULT_PAGE_SIZE } from "#/constants.js";
-export { fetchGallery } from "#/fetchers/gallery.js";
 export { fetchItemChildren } from "#/fetchers/item-children.js";
 export { fetchItemHasOcr } from "#/fetchers/item-has-ocr.js";
 export { fetchItemLinks } from "#/fetchers/item-links.js";
 export { fetchItemLocations } from "#/fetchers/item-locations.js";
 export { fetchItemOcrData } from "#/fetchers/item-ocr-data.js";
 export { fetchItem } from "#/fetchers/item.js";
+export { fetchItems } from "#/fetchers/items.js";
 export { fetchMapLayers } from "#/fetchers/map-layers.js";
-export { fetchSetItems } from "#/fetchers/set/items.js";
-export { fetchSetPropertyValues } from "#/fetchers/set/property-values.js";
-export { fetchTreeItems } from "#/fetchers/tree/items.js";
-export { fetchTreeIndex } from "#/fetchers/tree/tree-index.js";
+export { fetchPropertyValues } from "#/fetchers/property-values.js";
+export { fetchTreeIndex } from "#/fetchers/tree-index.js";
 export { fetchWebsiteMetadata } from "#/fetchers/website-metadata.js";
 export { fetchWebsite } from "#/fetchers/website.js";
 export {

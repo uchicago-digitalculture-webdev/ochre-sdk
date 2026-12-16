@@ -1,13 +1,22 @@
 /* eslint-disable unicorn/no-incorrect-template-string-interpolation */
-import type { FetchRuntimeOptions, ParserOptions } from "#/parsers/helpers.js";
+import * as v from "valibot";
+import type {
+  FetchBaseOptions,
+  FetchLanguages,
+  FetchRuntimeOptions,
+  ParserOptions,
+} from "#/parsers/helpers.js";
 import type {
   ItemCategory,
+  ItemsContainer,
+  ItemsContainerCategory,
   Query,
   SetItem,
   SetItemsSort,
 } from "#/types/index.js";
 import type { XMLSetItems } from "#/xml/types.js";
 import { ITEM_CATEGORY_ALIASES } from "#/categories.js";
+import { getErrorOutput } from "#/errors.js";
 import { requestOchre } from "#/fetchers/request.js";
 import { parseSetItems } from "#/parsers/index.js";
 import {
@@ -16,6 +25,7 @@ import {
 } from "#/parsers/languages.js";
 import { compileContainerItemsQuery } from "#/query.js";
 import { readArrayProperty } from "#/reflection.js";
+import { itemsParametersSchema } from "#/schemas.js";
 import { XMLSetItemsData as XMLSetItemsDataSchema } from "#/xml/schemas.js";
 import { getContentLanguage, stringLiteral } from "#/xquery.js";
 
@@ -191,121 +201,191 @@ function buildOrderedItemsClause(sort: SetItemsSort): string {
       return $item`;
 }
 
-/**
-Fetch one page of the items a Set or a Tree holds
+type FetchItemsCategory<
+  TContainer extends ItemsContainer,
+  TContainedItemCategories extends
+    | ReadonlyArray<ItemsContainerCategory<TContainer>>
+    | undefined,
+> =
+  TContainedItemCategories extends ReadonlyArray<infer U>
+    ? Extract<U, ItemsContainerCategory<TContainer>>
+    : ItemsContainerCategory<TContainer>;
 
-The only thing that differs between the two containers is the searchable
-path {@link compileContainerItemsQuery} picks, so counting, sorting,
-paginating, validating and parsing are written once here and the public
-fetchers are thin wrappers that name their own scope parameter.
-@param parameters - The request parameters
+type FetchItemsParameters<TContainer extends ItemsContainer> = {
+  container: TContainer;
+  scopeUuids: Array<string>;
+  queries?: Query | null;
+  sort?: SetItemsSort;
+  page: number;
+  pageSize?: number;
+};
+
+type FetchItemsResult<TItem> =
+  | {
+      totalCount: number;
+      page: number;
+      pageSize: number;
+      items: Array<TItem>;
+      error: null;
+      detailedError: null;
+    }
+  | {
+      totalCount: null;
+      page: null;
+      pageSize: null;
+      items: null;
+      error: string;
+      detailedError: string;
+    };
+
+function buildPagedItemsExpression(container: ItemsContainer): string {
+  if (container === "set") {
+    return "$pagedItems";
+  }
+
+  return `(for $item in $pagedItems
+      return if (exists($item/@publicationDateTime))
+        then $item
+        else element { node-name($item) } {
+          $item/ancestor::tree[1]/@publicationDateTime,
+          $item/@*,
+          $item/node()
+        })`;
+}
+
+/**
+Fetches and parses one page of the items a Set or a Tree holds
+
+Counting, filtering, sorting and paginating run inside the container's own
+OCHRE document, so a container of tens of thousands of items can be paged
+without fetching it whole. Tree items nested under headings are returned
+flat, in document order. OCHRE publishes Tree items as identification-only
+stubs unless the Tree is published with item properties, so a `property`
+query or a `propertyValue` sort only works on a Tree that carries them. A Tree
+item without its own publication date takes the Tree's, since publishing a
+Tree publishes the items it lists.
+
+@param parameters - The parameters for the fetch
 @param parameters.container - Whether the scope UUIDs name Sets or Trees
 @param parameters.scopeUuids - The container UUIDs to search within
-@param parameters.belongsToCollectionScopeUuids - Collection scope UUIDs to narrow to
-@param parameters.queries - The query tree to filter by, or null to match every item
-@param parameters.sort - The sort applied before pagination
-@param parameters.page - The page number, 1-indexed
+@param parameters.queries - Recursive query tree used to filter matching items
+@param parameters.sort - Optional sorting configuration applied before pagination.
+For propertyValue sorting, dataType is required and the sort key uses the first valid leaf value (value[not(@i)]).
+@param parameters.page - The page number (1-indexed)
 @param parameters.pageSize - The number of items per page
-@param parameters.containedItemCategories - Categories the payload must carry
-@param parameters.label - What is being fetched, used in failure messages
-@param parameters.options - Fetch and parser options
-@returns The page of items, deduplicated by UUID
-@throws When the request fails, validation fails, or a category is missing
-@internal
+@param containedItemCategories - The categories of the items to fetch
+@param options - Options for the fetch
+@param options.fetch - The fetch function to use
+@returns The parsed items, deduplicated by UUID, or an error if the fetch/parse fails
 */
-export async function fetchContainerItems(parameters: {
-  container: "set" | "tree";
-  scopeUuids: Array<string>;
-  belongsToCollectionScopeUuids: Array<string>;
-  queries: Query | null;
-  sort: SetItemsSort;
-  page: number;
-  pageSize: number;
-  containedItemCategories?: ReadonlyArray<ItemCategory>;
-  label: string;
-  options?: FetchRuntimeOptions;
-}): Promise<{
-  totalCount: number;
-  page: number;
-  pageSize: number;
-  items: Array<SetItem<ItemCategory, ReadonlyArray<string>>>;
-}> {
-  const {
-    container,
-    scopeUuids,
-    belongsToCollectionScopeUuids,
-    queries,
-    sort,
-    page,
-    pageSize,
-    containedItemCategories,
-    label,
-    options,
-  } = parameters;
-
-  const requestedLanguages = parseRequestedLanguages(options?.languages);
-  const startPosition = (page - 1) * pageSize + 1;
-
-  const output = await requestOchre({
-    xquery: compileContainerItemsQuery({
+export async function fetchItems<
+  const TContainer extends ItemsContainer,
+  const TContainedItemCategories extends
+    | ReadonlyArray<ItemsContainerCategory<TContainer>>
+    | undefined = undefined,
+  const TLanguages extends ReadonlyArray<string> | undefined = undefined,
+>(
+  parameters: FetchItemsParameters<TContainer>,
+  containedItemCategories?: TContainedItemCategories,
+  options?: FetchBaseOptions<TLanguages>,
+): Promise<
+  FetchItemsResult<
+    SetItem<
+      FetchItemsCategory<TContainer, TContainedItemCategories>,
+      FetchLanguages<TLanguages>
+    >
+  >
+>;
+export async function fetchItems(
+  parameters: FetchItemsParameters<ItemsContainer>,
+  containedItemCategories?: ReadonlyArray<ItemCategory>,
+  options?: FetchRuntimeOptions,
+): Promise<FetchItemsResult<SetItem<ItemCategory, ReadonlyArray<string>>>> {
+  try {
+    const {
       container,
       scopeUuids,
       belongsToCollectionScopeUuids,
       queries,
-      contentLanguage: getContentLanguage(options),
-      body: ({
-        items,
-        omitSupplemental,
-      }) => `  let $totalCount := count(${items})
+      sort,
+      page,
+      pageSize,
+    } = v.parse(itemsParametersSchema, parameters);
+
+    const requestedLanguages = parseRequestedLanguages(options?.languages);
+    const startPosition = (page - 1) * pageSize + 1;
+
+    const output = await requestOchre({
+      xquery: compileContainerItemsQuery({
+        container,
+        scopeUuids,
+        belongsToCollectionScopeUuids,
+        queries,
+        contentLanguage: getContentLanguage(options),
+        body: ({
+          items,
+          omitSupplemental,
+        }) => `  let $totalCount := count(${items})
   ${buildOrderedItemsClause(sort)}
   let $pagedItems := subsequence($orderedItems, ${startPosition}, ${pageSize})
 
   return <items totalCount="{$totalCount}" page="${page}" pageSize="${pageSize}">{
-    ${omitSupplemental("$pagedItems")}
+    ${omitSupplemental(buildPagedItemsExpression(container))}
   }</items>`,
-    }),
-    schema: XMLSetItemsDataSchema,
-    label,
-    options,
-  });
+      }),
+      schema: XMLSetItemsDataSchema,
+      label: `OCHRE ${container === "set" ? "Set" : "Tree"} items`,
+      options,
+    });
 
-  if (containedItemCategories != null) {
-    const missingCategories = containedItemCategories.filter(
-      (category) => !hasItemsCategory(output.result.ochre.items, category),
-    );
-
-    if (missingCategories.length > 0) {
-      throw new Error(
-        `No items found for item categories: ${missingCategories.join(", ")}`,
-        { cause: missingCategories },
+    if (containedItemCategories != null) {
+      const missingCategories = containedItemCategories.filter(
+        (category) => !hasItemsCategory(output.result.ochre.items, category),
       );
+
+      if (missingCategories.length > 0) {
+        throw new Error(
+          `No items found for item categories: ${missingCategories.join(", ")}`,
+          { cause: missingCategories },
+        );
+      }
     }
-  }
 
-  const languages = resolveContentLanguages(
-    output.result.ochre.items,
-    requestedLanguages,
-  );
-  const parserOptions: ParserOptions<ReadonlyArray<string>> = { languages };
-  const items = parseSetItems(output.result.ochre.items, {
-    containedItemCategories,
-    languages: parserOptions.languages,
-  });
+    const languages = resolveContentLanguages(
+      output.result.ochre.items,
+      requestedLanguages,
+    );
+    const parserOptions: ParserOptions<ReadonlyArray<string>> = { languages };
+    const items = parseSetItems(output.result.ochre.items, {
+      containedItemCategories,
+      languages: parserOptions.languages,
+    });
 
-  const itemsByUuid = new Map<
-    string,
-    SetItem<ItemCategory, ReadonlyArray<string>>
-  >();
-  for (const item of items) {
-    if (!itemsByUuid.has(item.uuid)) {
-      itemsByUuid.set(item.uuid, item);
+    const itemsByUuid = new Map<
+      string,
+      SetItem<ItemCategory, ReadonlyArray<string>>
+    >();
+    for (const item of items) {
+      if (!itemsByUuid.has(item.uuid)) {
+        itemsByUuid.set(item.uuid, item);
+      }
     }
-  }
 
-  return {
-    totalCount: output.result.ochre.items.totalCount,
-    page: output.result.ochre.items.page,
-    pageSize: output.result.ochre.items.pageSize,
-    items: itemsByUuid.values().toArray(),
-  };
+    return {
+      totalCount: output.result.ochre.items.totalCount,
+      page: output.result.ochre.items.page,
+      pageSize: output.result.ochre.items.pageSize,
+      items: itemsByUuid.values().toArray(),
+      error: null,
+      detailedError: null,
+    };
+  } catch (error) {
+    return {
+      totalCount: null,
+      page: null,
+      pageSize: null,
+      items: null,
+      ...getErrorOutput(error, "Failed to fetch items"),
+    };
+  }
 }

@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import type {
+  ItemsContainer,
   PropertyRelation,
   Query,
   QueryablePropertyValueDataType,
@@ -80,7 +81,6 @@ export const componentSchema = v.picklist(
     "iframe",
     "iiif-viewer",
     "image",
-    "image-gallery",
     "index",
     "map",
     "query",
@@ -114,23 +114,6 @@ export const indexVariantSchema = v.picklist([
   "tabs-horizontal",
   "tabs-vertical",
 ] as const satisfies ReadonlyArray<WebIndexVariant>);
-
-/**
-Schema for validating gallery parameters
-@internal
-*/
-export const gallerySchema = v.object({
-  uuid: v.pipe(v.string(), v.check(isPseudoUuid, "Invalid pseudo-UUID")),
-  filter: v.optional(v.string()),
-  page: v.pipe(
-    v.number("Page must be positive"),
-    v.check((n) => n > 0, "Page must be positive"),
-  ),
-  perPage: v.pipe(
-    v.number("Per page must be positive"),
-    v.check((n) => n > 0, "Per page must be positive"),
-  ),
-});
 
 /**
 Schema for validating and parsing render options
@@ -335,15 +318,23 @@ const setItemsSortSchema = v.optional(
   { target: "none" },
 ) satisfies v.GenericSchema<unknown, SetItemsSort>;
 
+const containerScopeEntries = {
+  container: v.picklist(
+    ["set", "tree"] as const satisfies ReadonlyArray<ItemsContainer>,
+    "Container must be either set or tree",
+  ),
+  scopeUuids: v.pipe(
+    v.array(uuidSchema),
+    v.minLength(1, "At least one scope UUID is required"),
+  ),
+};
+
 /**
-Schema for validating the parameters for the Set property values fetching function
+Schema for validating the parameters for the property values fetching function
 @internal
 */
-export const setPropertyValuesParametersSchema = v.object({
-  setScopeUuids: v.pipe(
-    v.array(uuidSchema),
-    v.minLength(1, "At least one set scope UUID is required"),
-  ),
+export const propertyValuesParametersSchema = v.object({
+  ...containerScopeEntries,
   belongsToCollectionScopeUuids: v.optional(v.array(uuidSchema), []),
   queries: setQueriesSchema,
   attributes: v.optional(
@@ -380,10 +371,11 @@ export const itemOcrDataParametersSchema = v.object({
 });
 
 /**
-Schema for validating Set items parameters
+Schema for validating the parameters for the items fetching function
 @internal
 */
-const containerItemsParametersEntries = {
+export const itemsParametersSchema = v.object({
+  ...containerScopeEntries,
   belongsToCollectionScopeUuids: v.optional(v.array(uuidSchema), []),
   queries: setQueriesSchema,
   sort: setItemsSortSchema,
@@ -392,14 +384,6 @@ const containerItemsParametersEntries = {
     positiveNumber("Page size must be positive"),
     DEFAULT_PAGE_SIZE,
   ),
-};
-
-export const setItemsParametersSchema = v.object({
-  setScopeUuids: v.pipe(
-    v.array(uuidSchema),
-    v.minLength(1, "At least one set scope UUID is required"),
-  ),
-  ...containerItemsParametersEntries,
 });
 
 /**
@@ -422,11 +406,3 @@ export const itemLocationsParametersSchema = v.pipe(
     "At least one Set or Tree scope UUID is required",
   ),
 );
-
-export const treeItemsParametersSchema = v.object({
-  treeScopeUuids: v.pipe(
-    v.array(uuidSchema),
-    v.minLength(1, "At least one tree scope UUID is required"),
-  ),
-  ...containerItemsParametersEntries,
-});

@@ -59,20 +59,13 @@ present and `error` is `null`; on failure, the parsed value is `null` and
   parses them as embedded OCHRE items.
 - `fetchItemOcrData(uuid, value, options)` searches the OCR text of an item and returns each match with its page, the positioned words you need to draw hit boxes over the scanned page, and, if you ask for it, the words around the match for a result snippet.
 - `fetchItemHasOcr(uuid, options)` tells you whether an item has OCR text you can search, which is what you need to decide whether to offer a search before you run one.
-- `fetchGallery(params, options)` fetches paginated resource galleries with an
-  optional label filter.
 - `fetchWebsite(abbreviation, options)` fetches an OCHRE website presentation
   record, including pages, segments, components, navigation, footer, sidebar,
   style, collection, and item-page configuration.
-- `fetchSetItems(params, containedItemCategories, options)` fetches paginated
-  Set search results with typed query and sort support.
+- `fetchItems(params, containedItemCategories, options)` fetches one page of the items a Set or a Tree holds, with typed query and sort support. Pass `container: "set"` or `container: "tree"` with the container UUIDs in `scopeUuids`. Tree items nested under headings come back flat, in document order, with the Tree's publication date filling in for any item that has none. You can also use it to read a Tree too large to fetch whole.
 - `fetchItemLocations(params, options)` fetches the identification, coordinates, and chosen property values of every Set or Tree item matching a query without paging, scoped by `setScopeUuids`, `treeScopeUuids`, or both, and each item lists the scope Sets and Trees it belongs to, which lets a map draw one layer per Set or Tree while a list pages through the same query. When an item has coordinates from several properties, such as a place of birth and a place of death, pass `coordinatesPropertyVariableUuids` to keep only the coordinates that came from those property variables; a map component lists the ones it was set up to use in `coordinatesProperties`.
-- `fetchTreeItems(params, containedItemCategories, options)` is the same for a
-  Tree, and is how to read a Tree too large to fetch whole. Items nested under
-  headings come back flat, in document order.
 - `fetchTreeIndex(uuid, options)` fetches the index of a Tree: its headings and items, nested as the Tree nests them and in Tree order, with only what an index shows (each heading's name and abbreviation, and each item's UUID, category, type, label, abbreviation, and description). The result stays small for a Tree whose items carry full records, because OCHRE builds the index before it sends it.
-- `fetchSetPropertyValues(params, options)` fetches Set property-value facets
-  and optional bibliography/period attribute facets for the same query model.
+- `fetchPropertyValues(params, options)` fetches property-value facets, plus optional bibliography and period attribute facets, for the same `container`, `scopeUuids`, and query model.
 
 ## Multilingual Text
 
@@ -144,14 +137,12 @@ getOchreLanguage("ota-xlt")?.bcp47; // "ota-Latn-t-ota-arab"
 getOchreLanguageCode("fas"); // "per"
 ```
 
-## Set Queries
+## Item Queries
 
-Set fetchers accept a recursive `Query` tree. Leaf queries can target full text,
-specific fields, property values, bibliographies, periods, notes, images, and
-other supported OCHRE search surfaces.
+`fetchItems` and `fetchPropertyValues` accept a recursive `Query` tree. Each leaf query can target full text, specific fields, property values, bibliographies, periods, notes, images, and other supported OCHRE search surfaces.
 
 ```ts
-import { fetchSetItems, type Query } from "ochre-sdk";
+import { fetchItems, type Query } from "ochre-sdk";
 
 const queries: Query = {
   target: "string",
@@ -161,32 +152,35 @@ const queries: Query = {
   language: "eng",
 };
 
-const result = await fetchSetItems(
-  { setScopeUuids: ["<set-uuid>"], queries, page: 1, pageSize: 48 },
+const result = await fetchItems(
+  {
+    container: "set",
+    scopeUuids: ["<set-uuid>"],
+    queries,
+    page: 1,
+    pageSize: 48,
+  },
   ["resource", "bibliography"],
   { languages: ["eng"] },
 );
 ```
 
-Use `fetchSetPropertyValues` with the same query shape when you need facet data
-for a filtered result set.
+Use `fetchPropertyValues` with the same query shape when you need facet data for a filtered result set.
 
-Sort by distance from a point with `{ target: "distance", latitude, longitude }`.
-Items are ordered by their first point, or the center of their first plane, and
-items without coordinates come last.
+Sort by distance from a point with `{ target: "distance", latitude, longitude }`. Items are ordered by their first point, or by the center of their first plane (items without coordinates come last).
 
-`fetchTreeItems` takes the same `Query` tree and the same sort options, because
-both fetchers compile the same query model against their container's searchable
-path. The difference is what the payload carries: OCHRE publishes Tree items as
-identification-only stubs unless the Tree is published with item properties, so
-a `property` query or a `propertyValue` sort only works on a Tree that carries
-them.
+A Tree takes the same `Query` tree and the same sort options, because both containers compile the same query model against their own searchable path. The difference is in what the payload carries: OCHRE publishes Tree items as identification-only stubs unless the Tree is published with item properties, so a `property` query or a `propertyValue` sort works only on a Tree that carries them.
 
 ```ts
-import { fetchTreeItems } from "ochre-sdk";
+import { fetchItems } from "ochre-sdk";
 
-const result = await fetchTreeItems(
-  { treeScopeUuids: ["<tree-uuid>"], sort: { target: "title" }, page: 1 },
+const result = await fetchItems(
+  {
+    container: "tree",
+    scopeUuids: ["<tree-uuid>"],
+    sort: { target: "title" },
+    page: 1,
+  },
   ["concept"],
   { languages: ["eng"] },
 );

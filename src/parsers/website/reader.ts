@@ -147,6 +147,18 @@ export class WebsitePresentationReader<T extends LanguageCodes> {
       : values;
   }
 
+  numberValues(label: string): Array<number> {
+    const values: Array<number> = [];
+    for (const value of this.stringValues(label)) {
+      const number = Number(value);
+      if (Number.isFinite(number)) {
+        values.push(number);
+      }
+    }
+
+    return values;
+  }
+
   uuid(label: string): string | null {
     return this.valueNode(label)?.uuid ?? null;
   }

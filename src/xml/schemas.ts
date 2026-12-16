@@ -2985,47 +2985,6 @@ export const XMLItemLinksData: v.GenericSchema<unknown, XML.XMLItemLinksData> =
     "XMLItemLinksData: Shape error",
   );
 
-const XMLGallery = v.object(
-  {
-    payload: v.optional(v.string("XMLGallery: payload is string and optional")),
-    project: v.object(
-      {
-        uuid: v.optional(v.string("XMLGallery: project uuid is optional")),
-        identification: XMLIdentification,
-        dateFormat: v.optional(
-          v.string("XMLGallery: project dateFormat is optional"),
-        ),
-        page: v.optional(v.picklist(["item", "entry"])),
-      },
-      "XMLGallery: project is object with identification",
-    ),
-    item: v.object(
-      {
-        uuid: v.optional(v.string("XMLGallery: item uuid is optional")),
-        identification: XMLIdentification,
-        category: v.optional(XMLItemCategory),
-        type: v.optional(v.string("XMLGallery: item type is optional")),
-        maxLength: XMLOptionalNumber,
-      },
-      "XMLGallery: item is object with identification",
-    ),
-    resource: v.optional(
-      v.array(XMLResource, "XMLGallery: resource is array of XMLResource"),
-    ),
-    maxLength: XMLNumber,
-  },
-  "XMLGallery: Shape error",
-);
-
-export const XMLGalleryData = v.object(
-  {
-    result: v.object({
-      ochre: v.object({ gallery: XMLGallery }, "XMLGalleryData: ochre"),
-    }),
-  },
-  "XMLGalleryData: Shape error",
-);
-
 const XMLTreeIndexEntry: v.GenericSchema<unknown, XML.XMLTreeIndexEntry> =
   v.variant(
     "kind",
@@ -3495,8 +3454,6 @@ type _SchemaAssertions = AssertAllTrue<
     SchemaMatchesType<typeof XMLWebsiteTree, XML.XMLWebsiteTree>,
     SchemaSatisfiesType<typeof XMLTopLevelDataItem, XML.XMLDataItem>,
     SchemaMatchesType<typeof XMLItemLinks, XML.XMLItemLinks>,
-    SchemaMatchesType<typeof XMLGallery, XML.XMLGallery>,
-    SchemaMatchesType<typeof XMLGalleryData, XML.XMLGalleryData>,
     SchemaMatchesType<typeof XMLSetItems, XML.XMLSetItems>,
     SchemaMatchesType<typeof XMLWebsiteData, XML.XMLWebsiteData>,
   ]

@@ -76,7 +76,7 @@ belongs to, its publication date, its coordinates, its popupView, optionally
 its map polygons, and the values of the requested property variables (inherited
 values included), which is what a map needs to draw, color and group every
 match into layers while a list pages through the same query with
-{@link fetchSetItems} or {@link fetchTreeItems}.
+{@link fetchItems}.
 
 @param parameters - The parameters for the fetch
 @param parameters.setScopeUuids - The Set scope UUIDs to search within
