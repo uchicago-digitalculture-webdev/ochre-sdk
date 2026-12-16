@@ -7,9 +7,17 @@ import type {
   XMLSimplifiedProperty,
   XMLWebsiteResource,
 } from "#/xml/types.js";
-import { parseLinks, parseSimplifiedProperties } from "#/parsers/index.js";
+import {
+  parseIdentification,
+  parseLinks,
+  parseSimplifiedProperties,
+} from "#/parsers/index.js";
+import { MultilingualString } from "#/parsers/multilingual.js";
 import { parseBounds } from "#/parsers/website/bounds.js";
-import { WEB_ELEMENT_COMPONENT_PARSERS } from "#/parsers/website/components.js";
+import {
+  parseWebTitle,
+  WEB_ELEMENT_COMPONENT_PARSERS,
+} from "#/parsers/website/components.js";
 import { websitePresentationReader } from "#/parsers/website/reader.js";
 
 const OPTIONS: ParserOptions<readonly ["eng"]> = {
@@ -378,6 +386,64 @@ describe("web element component parsers", () => {
         property("overwrite-tablet", "collection", [pageSizes("16")]),
       ]),
     ).toMatchObject({ pageSizes: { desktop: [], tablet: [16], mobile: [] } });
+  });
+
+  it("shows the top pagination unless a collection turns it off", () => {
+    const links = {
+      set: [{ uuid: PAGE_UUID, identification: identification("Set") }],
+    };
+
+    expect(
+      WEB_ELEMENT_COMPONENT_PARSERS.collection(
+        parameters({ component: "collection", links }),
+      ),
+    ).toMatchObject({ isTopPaginationDisplayed: true });
+
+    expect(
+      WEB_ELEMENT_COMPONENT_PARSERS.collection(
+        parameters({
+          component: "collection",
+          componentProperties: [
+            property("top-pagination-displayed", {
+              payload: "false",
+              dataType: "boolean",
+            }),
+          ],
+          links,
+        }),
+      ),
+    ).toMatchObject({ isTopPaginationDisplayed: false });
+  });
+
+  it("names a title after its linked items when asked to", () => {
+    const linkedName = MultilingualString.create(
+      "eng",
+      "UGAR 20101",
+      OPTIONS.languages,
+    );
+    const ownIdentification = parseIdentification(
+      identification("Images"),
+      OPTIONS,
+    );
+
+    function title(children: Array<XMLSimplifiedProperty>) {
+      return parseWebTitle(
+        parseSimplifiedProperties(
+          { property: [property("presentation", "title", children)] },
+          OPTIONS,
+        ),
+        ownIdentification,
+        { isNameDisplayed: true },
+        () => linkedName,
+      );
+    }
+
+    expect(title([]).label.getText("eng")).toBe("Images");
+    expect(
+      title([
+        property("name-from-links", { payload: "true", dataType: "boolean" }),
+      ]).label.getText("eng"),
+    ).toBe("UGAR 20101");
   });
 
   it("reads an index's tree link, variant, and display settings", () => {

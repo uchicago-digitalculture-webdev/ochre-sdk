@@ -475,6 +475,7 @@ export type WebElementComponent<T extends LanguageCodes = LanguageCodes> =
       /** The accepted variants in OCHRE order; the first is the default */
       variants: [WebCollectionVariant, ...Array<WebCollectionVariant>];
       paginationVariant: "default" | "numeric";
+      isTopPaginationDisplayed: boolean;
       /** The page sizes offered per device; the first is the default, and none means the app's default */
       pageSizes: Record<WebDevice, Array<number>>;
       loadingVariant: WebLoadingVariant;

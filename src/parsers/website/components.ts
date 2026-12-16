@@ -26,6 +26,7 @@ import {
   parseLinks,
   parseSimplifiedProperties,
 } from "#/parsers/index.js";
+import { MultilingualString } from "#/parsers/multilingual.js";
 import {
   parseXMLContent,
   transformPermanentIdentificationUrlToItemLink,
@@ -64,6 +65,7 @@ Default values for a collection's display properties, shared between the
 const COLLECTION_PROPERTY_DEFAULTS = {
   variants: ["slide"],
   paginationVariant: "default",
+  isTopPaginationDisplayed: true,
   pageSizes: { desktop: [], tablet: [], mobile: [] },
   loadingVariant: "skeleton",
   minimumColumnCount: null,
@@ -192,6 +194,7 @@ function parseCollectionPropertyOverrides<T extends ReadonlyArray<string>>(
     overrides.variants = variants;
   }
   read("paginationVariant", "pagination-variant");
+  read("isTopPaginationDisplayed", "top-pagination-displayed");
   const pageSizes = parseCollectionPageSizes(reader);
   if (pageSizes != null) {
     overrides.pageSizes = pageSizes;
@@ -1685,10 +1688,47 @@ function parseWebElementProperties<T extends ReadonlyArray<string>>(
   });
 }
 
+function joinLinkLabels<T extends ReadonlyArray<string>>(
+  links: ItemLinks<T>,
+  options: ParserOptions<T>,
+): MultilingualString<T> | null {
+  if (links.length <= 1) {
+    return links[0]?.identification.label ?? null;
+  }
+
+  const content: Partial<
+    Record<T[number], Array<{ text: string; richText: string }>>
+  > = {};
+  for (const language of options.languages as ReadonlyArray<T[number]>) {
+    const texts: Array<string> = [];
+    const richTexts: Array<string> = [];
+    for (const link of links) {
+      const text = link.identification.label.getText(language);
+      if (text === "") {
+        continue;
+      }
+
+      texts.push(text);
+      richTexts.push(link.identification.label.getRichText(language));
+    }
+
+    if (texts.length > 0) {
+      content[language] = [
+        { text: texts.join(", "), richText: richTexts.join(", ") },
+      ];
+    }
+  }
+
+  return MultilingualString.fromEntries(content, options.languages, {
+    defaultLanguage: options.defaultLanguage,
+  });
+}
+
 export function parseWebTitle<T extends ReadonlyArray<string>>(
   properties: Array<SimplifiedProperty<T>>,
   identification: Identification<T>,
   overrides?: Partial<WebTitle<T>["properties"]>,
+  resolveLinkedName?: () => MultilingualString<T> | null,
 ): WebTitle<T> {
   const title: WebTitle<T> = {
     label: identification.label,
@@ -1715,6 +1755,13 @@ export function parseWebTitle<T extends ReadonlyArray<string>>(
       isCreatorsDisplayed: "creators-displayed",
       isCountDisplayed: "count-displayed",
     });
+
+    if (
+      resolveLinkedName != null &&
+      titleReader.value<boolean>("name-from-links") === true
+    ) {
+      title.label = resolveLinkedName() ?? title.label;
+    }
   }
 
   return title;
@@ -1769,14 +1816,19 @@ export function parseWebElement<T extends ReadonlyArray<string>>(
 
   const cssStyles = parseResponsiveCssStyles(elementProperties);
 
-  const title = parseWebTitle(elementProperties, identification, {
-    isNameDisplayed: [
-      "annotated-image",
-      "annotated-document",
-      "collection",
-    ].includes(properties.component),
-    isCountDisplayed: properties.component === "collection",
-  });
+  const title = parseWebTitle(
+    elementProperties,
+    identification,
+    {
+      isNameDisplayed: [
+        "annotated-image",
+        "annotated-document",
+        "collection",
+      ].includes(properties.component),
+      isCountDisplayed: properties.component === "collection",
+    },
+    () => joinLinkLabels(parseLinks(elementResource.links, options), options),
+  );
 
   return {
     uuid: elementResource.uuid,
