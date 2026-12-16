@@ -213,6 +213,46 @@ describe("web element component parsers", () => {
     ).toBe("Ph.");
   });
 
+  it("reads a collection's image settings over their defaults", () => {
+    const links = {
+      set: [{ uuid: PAGE_UUID, identification: identification("Set") }],
+    };
+
+    const unset = WEB_ELEMENT_COMPONENT_PARSERS.collection(
+      parameters({ component: "collection", links }),
+    );
+    expect(unset).toMatchObject({
+      image: {
+        layout: "start",
+        fit: "fit",
+        alignment: null,
+        aspectRatio: null,
+        isPlaceholderDisplayed: true,
+      },
+    });
+
+    const component = WEB_ELEMENT_COMPONENT_PARSERS.collection(
+      parameters({
+        component: "collection",
+        componentProperties: [
+          property("image-layout", "top"),
+          property("image-fit", "fill"),
+          property("image-aspect-ratio", "panorama"),
+        ],
+        links,
+      }),
+    );
+    expect(component).toMatchObject({
+      image: {
+        layout: "top",
+        fit: "fill",
+        alignment: null,
+        aspectRatio: "panorama",
+        isPlaceholderDisplayed: true,
+      },
+    });
+  });
+
   it("reads an index's tree link, variant, and display settings", () => {
     const component = WEB_ELEMENT_COMPONENT_PARSERS.index(
       parameters({

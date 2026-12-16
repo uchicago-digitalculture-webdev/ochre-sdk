@@ -478,6 +478,13 @@ export type WebElementComponent<T extends LanguageCodes = LanguageCodes> =
         layout: "top" | "bottom" | "start" | "end" | "thumbnail" | null;
         fit: "fill" | "fit";
         alignment: "top" | "center" | "bottom" | null;
+        aspectRatio:
+          | "square"
+          | "landscape"
+          | "wide"
+          | "panorama"
+          | "original"
+          | null;
         isPlaceholderDisplayed: boolean;
       };
       minimumColumnCount: number | null;

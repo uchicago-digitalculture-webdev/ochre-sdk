@@ -83,6 +83,7 @@ const COLLECTION_IMAGE_DEFAULTS = {
   layout: "start",
   fit: "fit",
   alignment: null,
+  aspectRatio: null,
   isPlaceholderDisplayed: true,
 } as const satisfies Extract<
   WebElementComponent,
@@ -166,6 +167,7 @@ function parseCollectionPropertyOverrides<T extends ReadonlyArray<string>>(
   }
   readImage("fit", "image-fit");
   readImage("alignment", "image-alignment");
+  readImage("aspectRatio", "image-aspect-ratio");
   readImage("isPlaceholderDisplayed", "image-placeholder-displayed");
 
   return Object.keys(imageOverrides).length > 0
